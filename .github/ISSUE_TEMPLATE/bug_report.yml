@@ -1,0 +1,46 @@
+name: Bug Report
+description: 报告一个可复现问题，帮助我们快速定位和修复。
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量补充可复现信息，这会大幅加快修复速度。
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境
+      description: 例如 Windows 11 / Docker Desktop 版本 / 浏览器版本
+      placeholder: Windows 11 + Docker Desktop 4.x + Chrome 123
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 按 1/2/3 列出操作步骤
+      placeholder: |
+        1. 打开资源管理页面
+        2. 上传录屏 xxx.mp4
+        3. 点击“加载报告”后报错
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 截图（可选）
+      description: 可粘贴错误堆栈、接口返回、任务中心截图等

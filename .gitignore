@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual env
+.venv/
+venv/
+env/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# IDE
+.idea/
+.vscode/
+
+# Runtime data
+data/
+logs/
+tmp/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Project local/private assets
+resource/
+github_project/
+apps/api/data/
+apps/api/.venv/
+apps/web/node_modules/
+apps/api/.env
+apps/web/.env
+apps/web/.env.*
+
+# Generated regression artifacts (local real recording)
+docs/regression/*_*.json
+docs/regression/*_*.md
+*.egg-info/

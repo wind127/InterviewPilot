@@ -1,0 +1,22 @@
+{
+  "name": "interviewpilot",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/web",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace apps/web run dev",
+    "build:web": "npm --workspace apps/web run build",
+    "test:api": "pytest -q apps/api/tests",
+    "lint:web": "npm --workspace apps/web run lint",
+    "qa": "python .github/skills/qa-tester/scripts/run_qa.py",
+    "regression:real": "apps\\api\\.venv\\Scripts\\python scripts/run_real_recording_regression.py",
+    "demo:assets": "apps\\api\\.venv\\Scripts\\python scripts/capture_demo_assets.py",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "deploy:one-click:ps": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/one-click-deploy.ps1",
+    "deploy:one-click:sh": "bash scripts/one-click-deploy.sh"
+  }
+}

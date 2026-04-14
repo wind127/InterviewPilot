@@ -1,0 +1,12 @@
+# Anonymized Fixture Resume
+
+Candidate: Anonymous
+Role: Backend Engineer (Entry)
+
+## Experience
+- Built an async job pipeline for large file processing.
+- Improved retry handling with idempotent hash checks.
+- Added report generation with evidence links.
+
+## Skills
+Python, FastAPI, SQLAlchemy, SQLite, React

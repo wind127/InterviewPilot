@@ -1,0 +1,8 @@
+# Anonymized Transcript Fixture
+
+Interviewer: Please describe your backend project.
+Candidate: I designed an async processing pipeline with stage-level retries.
+Interviewer: How did you avoid duplicate work?
+Candidate: I used SHA-256 file hash for idempotency and guarded reprocessing.
+Interviewer: What would you improve next?
+Candidate: I would add metrics for queue latency and failure rate.
