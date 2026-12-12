@@ -11,6 +11,8 @@ English version: [README.en.md](README.en.md)
 
 ![应用演示](docs/assets/app-tour.gif)
 
+[离线评测与复跑方法](evals/QUALITY.md)覆盖识别重复改进主题，使用合成样例。
+
 ## 核心特性
 
 - 本地优先：录屏、简历、模型缓存默认保存在本地。

@@ -60,6 +60,18 @@ test('blank quotes, duplicate anchors and ambiguous question numbers cannot be o
   }
 })
 
+test('English theme keywords work next to Chinese but not inside unrelated words', () => {
+  function focus(title) {
+    const report = fixture(first)
+    report.review.items = [{ ...opinion, title }]
+    return [...summarizeRecording(first, report).focus.keys()]
+  }
+  assert.deepEqual(focus('northstar econometrics homeownership tradeXoff'), [])
+  assert.deepEqual(focus('使用STAR，给出metrics并解释trade-offs与ownership'), [
+    '成果与量化', '表达与结构', '技术与取舍', '协作与职责',
+  ])
+})
+
 test('duplicated recordings cannot create a recurring theme', () => {
   assert.deepEqual(earlierRecordings([first, { ...first }, second], current), [second, first])
   const row = summarizeRecording(first, fixture(first))
