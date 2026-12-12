@@ -19,7 +19,7 @@ from retro_app.models.entities import (
     ResumeSuggestion,
 )
 from retro_app.plugins.base import PluginBundle
-from retro_app.services.evidence import make_evidence
+from retro_app.services.evidence import is_real_asr_backend, link_report_items, turn_evidence
 from retro_app.services.domain_glossary import glossary_prompt_hint, normalize_domain_terms
 from retro_app.services.transcript_postprocess import postprocess_transcript_segments
 from retro_app.services.mock_generation import generate_mock_seed
@@ -55,12 +55,6 @@ def _provider_backend(provider: object, fallback: str) -> str:
 def _provider_error(provider: object) -> str:
     error = getattr(provider, 'last_error', '')
     return str(error).strip() if error else ''
-
-
-def _is_real_asr_backend(asr_backend: str) -> bool:
-    backend = (asr_backend or '').lower()
-    blocked = ['dummy', 'fallback', 'unavailable', 'error', 'empty', 'no-key']
-    return not any(token in backend for token in blocked)
 
 
 class StrictRealQAError(RuntimeError):
@@ -384,18 +378,11 @@ def _save_segments(db: Session, job: AnalysisJob, recording: RecordingAsset, seg
         )
 
 
-def _save_turns(db: Session, profile_id: str, recording_id: str, turns: list[dict]) -> list[dict]:
+def _save_turns(db: Session, profile_id: str, recording_id: str, turns: list[dict], segments: list[dict]) -> list[dict]:
     db.execute(delete(InterviewTurn).where(InterviewTurn.recording_asset_id == recording_id))
     stored = []
     for idx, turn in enumerate(turns, start=1):
-        start_sec = int(turn.get('start_sec', 0) or 0)
-        end_sec = int(turn.get('end_sec', start_sec + 1) or (start_sec + 1))
-        if end_sec <= start_sec:
-            end_sec = start_sec + 1
-        evidence_anchor = f't={start_sec}-{end_sec}'
-        evidence = [
-            make_evidence('recording', recording_id, evidence_anchor, turn.get('question', '')[:180]),
-        ]
+        evidence = turn_evidence(recording_id, turn, segments)
         row = InterviewTurn(
             profile_id=profile_id,
             recording_asset_id=recording_id,
@@ -418,17 +405,18 @@ def _save_turns(db: Session, profile_id: str, recording_id: str, turns: list[dic
     return stored
 
 
-def _build_resume_suggestions(report_id: str, profile_id: str, recording_id: str, resume_payload: dict, qa_pairs: list[dict]) -> list[dict]:
+def _build_resume_suggestions(resume_payload: dict, qa_pairs: list[dict]) -> list[dict]:
     sections = resume_payload.get('sections', [])
     picks = []
     for idx, sec in enumerate(sections[:3], start=1):
-        topic = qa_pairs[idx - 1]['topic_tag'] if len(qa_pairs) >= idx else 'backend'
+        pair = qa_pairs[idx - 1] if len(qa_pairs) >= idx else None
+        topic = pair['topic_tag'] if pair else 'backend'
         suggestion = {
             'resume_section_id': sec.get('resume_section_id', f'section-{idx}'),
-            'issue_source': f'问题#{idx}（主题：{topic}）',
+            'issue_source': f"问题#{pair['question_index']}（主题：{topic}）" if pair else '通用建议',
             'linked_experience': sec.get('title', '项目经历'),
             'suggested_rewrite': f'本段建议补充至少1个量化指标，并说明1个与{topic}相关的技术取舍。',
-            'evidence': [make_evidence('recording', recording_id, f'question-{idx}', qa_pairs[idx - 1]['question'] if len(qa_pairs) >= idx else '')],
+            'evidence': pair['evidence'] if pair else [],
         }
         picks.append(suggestion)
     return picks
@@ -483,7 +471,8 @@ def run_analysis_pipeline(db: Session, job: AnalysisJob, plugins: PluginBundle) 
         _write_job_detail(job, detail)
         db.commit()
 
-        if settings.strict_real_qa and not _is_real_asr_backend(asr_backend):
+        real_asr = is_real_asr_backend(asr_backend)
+        if settings.strict_real_qa and not real_asr:
             reason = asr_error or f'ASR backend fallback detected: {asr_backend}'
             detail = _read_job_detail(job)
             detail['asr_backend'] = asr_backend
@@ -501,7 +490,7 @@ def run_analysis_pipeline(db: Session, job: AnalysisJob, plugins: PluginBundle) 
             segments,
             {'recording_id': recording.id, 'profile_id': job.profile_id},
         )
-        qa_pairs_raw = _save_turns(db, job.profile_id, recording.id, qa_raw)
+        qa_pairs_raw = _save_turns(db, job.profile_id, recording.id, qa_raw, raw_segments if real_asr else [])
         qa_pairs, qa_polisher_backend, qa_polished_count = _polish_qa_pairs_with_llm(
             qa_pairs_raw,
             plugins.llm,
@@ -527,7 +516,11 @@ def run_analysis_pipeline(db: Session, job: AnalysisJob, plugins: PluginBundle) 
         # 3) 报告合成阶段：生成反馈、缺失点、改进建议。
         _set_stage(job, 'synthesize', 'processing')
         stage_start = perf_counter()
-        synthesized = plugins.report_synthesizer.synthesize({'qa_pairs': qa_pairs, 'resume': resume_payload})
+        review_pairs = [
+            {key: pair[key] for key in ('question_index', 'question', 'answer', 'topic_tag')}
+            for pair in qa_pairs
+        ]
+        synthesized = plugins.report_synthesizer.synthesize({'qa_pairs': review_pairs, 'resume': resume_payload})
         _record_stage(
             job,
             'synthesize',
@@ -545,8 +538,8 @@ def run_analysis_pipeline(db: Session, job: AnalysisJob, plugins: PluginBundle) 
             'qa_pairs_raw': qa_pairs_raw,
             'qa_pairs': qa_pairs,
             'experience_digest': synthesized.get('experience_digest', ''),
-            'feedback': synthesized.get('feedback', []),
-            'missing_points': synthesized.get('missing_points', []),
+            'feedback': link_report_items(synthesized.get('feedback', []), qa_pairs),
+            'missing_points': link_report_items(synthesized.get('missing_points', []), qa_pairs),
             'improvement_actions': synthesized.get('improvement_actions', []),
             'resume_suggestions': [],
             'mock_seed': [],
@@ -559,7 +552,7 @@ def run_analysis_pipeline(db: Session, job: AnalysisJob, plugins: PluginBundle) 
             db.add(report)
             db.flush()
 
-        suggestions = _build_resume_suggestions(report.id, job.profile_id, recording.id, resume_payload, qa_pairs)
+        suggestions = _build_resume_suggestions(resume_payload, qa_pairs)
         report_payload['resume_suggestions'] = suggestions
         _record_stage(job, 'link', stage_start, 'rule-linker', suggestion_count=len(suggestions))
         report_payload['pipeline_meta'] = _read_job_detail(job)

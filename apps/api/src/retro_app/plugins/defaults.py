@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 
 from retro_app.core.config import settings
+from retro_app.services.report_notes import practice_report
 
 
 def _extract_audio_if_possible(video_path: str) -> str:
@@ -63,6 +64,8 @@ def _merge_adjacent_segments(rows: list[dict[str, Any]], max_gap_sec: int = 2) -
         same_speaker = row['speaker'] == last['speaker']
         close_in_time = int(row['start_sec']) <= int(last['end_sec']) + max_gap_sec
         if same_speaker and close_in_time:
+            if row.get('timing_estimated'):
+                last['timing_estimated'] = True
             last['end_sec'] = max(int(last['end_sec']), int(row['end_sec']))
             last['text'] = f"{str(last['text']).strip()} {str(row['text']).strip()}".strip()
         else:
@@ -76,10 +79,14 @@ def _normalize_segments(raw_segments: list[dict[str, Any]]) -> list[dict[str, An
         text = str(seg.get('text', '')).strip()
         if not text:
             continue
-        start = int(float(seg.get('start', seg.get('start_sec', 0)) or 0))
-        end = int(float(seg.get('end', seg.get('end_sec', start + 5)) or (start + 5)))
+        raw_start = seg.get('start', seg.get('start_sec'))
+        raw_end = seg.get('end', seg.get('end_sec'))
+        start = int(float(raw_start or 0))
+        end = int(float(raw_end or (start + 5)))
         speaker = str(seg.get('speaker') or _guess_speaker(text, idx))
         rows.append({'speaker': speaker, 'start_sec': start, 'end_sec': max(end, start + 1), 'text': text})
+        if raw_start is None or not raw_end or end <= start or seg.get('timing_estimated'):
+            rows[-1]['timing_estimated'] = True
 
     if rows:
         return _merge_adjacent_segments(rows)
@@ -118,6 +125,7 @@ def _segments_from_text_blob(text: str) -> list[dict[str, Any]]:
                 'speaker': _guess_speaker(part, idx),
                 'start_sec': cursor,
                 'end_sec': cursor + length_hint,
+                'timing_estimated': True,
                 'text': part,
             }
         )
@@ -320,17 +328,14 @@ class LocalFasterWhisperASRProvider:
                 return self._fallback_transcribe(file_path, self.last_error)
 
             raw_segments: list[dict[str, Any]] = []
-            for idx, seg in enumerate(segments):
+            for seg in segments:
                 text = str(getattr(seg, 'text', '') or '').strip()
                 if not text:
                     continue
-                start = int(float(getattr(seg, 'start', 0.0) or 0.0))
-                end = int(float(getattr(seg, 'end', start + 5.0) or (start + 5.0)))
                 raw_segments.append(
                     {
-                        'speaker': _guess_speaker(text, idx),
-                        'start_sec': start,
-                        'end_sec': max(end, start + 1),
+                        'start': getattr(seg, 'start', None),
+                        'end': getattr(seg, 'end', None),
                         'text': text,
                     }
                 )
@@ -874,31 +879,7 @@ class SimpleReportSynthesizer:
 
     def synthesize(self, payload: dict) -> dict:
         self.last_backend = 'rule'
-        qa_pairs = payload.get('qa_pairs', [])
-        top_topic = qa_pairs[0].get('topic_tag', 'general') if qa_pairs else 'general'
-
-        return {
-            'experience_digest': '候选人具备较强的工程落地意识，能说明关键技术决策。',
-            'feedback': [
-                {
-                    'title': '技术取舍说明不够深入',
-                    'detail': '回答能覆盖方案方向，但对代价分析和备选方案说明不足。',
-                    'topic_tag': top_topic,
-                }
-            ],
-            'missing_points': [
-                {
-                    'title': '缺少可量化结果',
-                    'detail': '建议补充延迟、吞吐、错误率或成本等指标来量化成果。',
-                    'topic_tag': 'metrics',
-                }
-            ],
-            'improvement_actions': [
-                '每个项目回答至少补充一个量化指标。',
-                '每个设计选择都补充一个被放弃方案及原因。',
-                '针对核心项目故事，练习90秒 STAR 结构化表达。',
-            ],
-        }
+        return practice_report(payload.get('qa_pairs', []))
 
 
 class LLMOrRuleReportSynthesizer:
@@ -909,12 +890,21 @@ class LLMOrRuleReportSynthesizer:
 
     def synthesize(self, payload: dict) -> dict:
         qa_pairs = payload.get('qa_pairs', [])
+        if not qa_pairs:
+            self.last_backend = 'rule-fallback'
+            return self._fallback.synthesize(payload)
         resume = payload.get('resume', {})
 
         prompt = (
             'You are an interview review engine. Return strict JSON with keys: '
             'experience_digest, feedback, missing_points, improvement_actions. '
-            'feedback/missing_points must be arrays of objects with title/detail/topic_tag. '
+            'feedback/missing_points must be arrays of objects with title/detail/topic_tag/kind/question_index/quote. '
+            'Set kind to strength only for a specific demonstrated strength, improvement for a weakness, '
+            'or observation for a neutral finding. Put each point in one item. Never mix praise and criticism. '
+            'Do not infer missing skills from silence. State observable behavior, not personal traits. '
+            'Use improvement_actions for concrete practice, not assertions. Return empty arrays if needed. '
+            'Use the original integer question_index and a verbatim continuous quote of at least six characters '
+            'from that answer, not the question. Use null for both when unsupported. Never invent citations. '
             'All natural language fields must be in Simplified Chinese.\n\n'
             f'qa_pairs={json.dumps(qa_pairs, ensure_ascii=False)}\n'
             f'resume={json.dumps(resume, ensure_ascii=False)}\n'
@@ -934,7 +924,8 @@ class LLMOrRuleReportSynthesizer:
 
         try:
             parsed = json.loads(raw)
-            if all(k in parsed for k in ['experience_digest', 'feedback', 'missing_points', 'improvement_actions']):
+            if (isinstance(parsed, dict) and isinstance(parsed.get('experience_digest'), str)
+                    and all(isinstance(parsed.get(key), list) for key in ('feedback', 'missing_points', 'improvement_actions'))):
                 self.last_backend = 'llm-cloud'
                 return parsed
         except Exception:

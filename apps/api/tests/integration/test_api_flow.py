@@ -108,11 +108,20 @@ def test_upload_report_mock_and_asset_management_flow():
             report_json = report.json()
             assert 'qa_pairs' in report_json
             assert 'resume_suggestions' in report_json
+            assert report_json['qa_pairs']
+            assert all(not pair['evidence'] for pair in report_json['qa_pairs'])
+            assert all(not item['evidence'] for item in report_json['feedback'])
+            assert report_json['review']['mode'] == 'practice'
+            assert not report_json['review']['items']
+            assert report_json['review']['actions']
 
             notes = client.get(f'/api/v1/reports/{recording_id}/notes')
             assert notes.status_code == 200
             assert notes.headers['content-type'].startswith('text/markdown')
             assert '##' in notes.text
+            assert '待核对' in notes.text
+            assert report_json['review']['summary'] in notes.text
+            assert '## 自查练习' in notes.text
 
             assets_after_report = client.get('/api/v1/assets/current')
             assert assets_after_report.status_code == 200

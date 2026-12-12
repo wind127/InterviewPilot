@@ -3,6 +3,10 @@
   source_id: string
   anchor: string
   excerpt: string
+  speaker?: 'interviewer' | 'candidate'
+  start_sec?: number
+  end_sec?: number
+  time_range?: string
 }
 
 export type ResumeProfile = {
@@ -24,6 +28,7 @@ export type RecordingContext = {
 }
 
 export type GapItem = {
+  question_index?: number
   title: string
   detail: string
   topic_tag: string

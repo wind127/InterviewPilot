@@ -1,198 +1,268 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import '../styles/report.css'
 
-const STATUS_LABEL = { queued: '排队中', processing: '处理中', needs_retry: '待重试', completed: '已完成', failed: '失败' }
+const STATUS_LABEL = { queued: '排队中', processing: '处理中', needs_retry: '待重试', failed: '分析失败' }
+const CATEGORIES = { strength: '亮点', improvement: '待改进', observation: '观察', pending: '待核对' }
 
-function toErrorMessage(error) { return error?.message || String(error) }
-function formatTime(value) { if (!value) return '-'; return new Date(value).toLocaleString('zh-CN') }
-function labelOf(value, mapping) { return mapping[value] || value || '-' }
+function ReportActions({ recordingId }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
-function buildNotesFilename(recordingId) {
-  const n = String(recordingId || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 18)
-  return `分析报告-${n || 'recording'}.md`
+  async function downloadNotes() {
+    setBusy(true)
+    setError('')
+    try {
+      const markdown = await api.getReportNotes(recordingId)
+      const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `分析报告-${recordingId.slice(0, 18)}.md`
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setError(`下载失败：${error.message}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="report-actions">
+      <button onClick={downloadNotes} disabled={busy}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" /></svg>
+        {busy ? '导出中…' : '导出 Markdown'}
+      </button>
+      <Link className="practice-link" to={`/mock?recordingId=${recordingId}`}>模拟面试
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" /></svg>
+      </Link>
+      {error && <span role="alert">{error}</span>}
+    </div>
+  )
 }
 
-function looksPositiveItem(title = '', detail = '') {
-  const merged = `${title} ${detail}`
-  const hints = ['清晰', '扎实', '到位', '流畅', '明确', '良好', '较强', '优秀', '完整', '系统']
-  return hints.some((token) => merged.includes(token))
+function ReviewItems({ items, recordingId }) {
+  const [filter, setFilter] = useState('all')
+  const pending = items.filter((item) => item.category === 'pending').length
+  const filters = [
+    ['all', '全部', items.length],
+    ['cited', '有引用', items.length - pending],
+    ['pending', '待核对', pending],
+  ]
+  const visible = items.filter(({ category }) => {
+    if (filter === 'pending') return category === 'pending'
+    if (filter === 'cited') return category !== 'pending'
+    return true
+  })
+  return (
+    <section className="feedback-list" id="feedback" tabIndex={-1}>
+      <div className="review-head">
+        <h3>复盘意见</h3>
+        <div role="group" aria-label="按引用筛选">
+          {filters.map(([key, label, count]) => (
+            <button key={key} aria-pressed={key === filter} onClick={() => setFilter(key)}>
+              {label} <span>{count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {!visible.length && <p className="report-hint" role="status">
+        {filter === 'pending' ? '没有待核对的意见。' : '暂无符合条件的意见，可直接核对问答。'}
+      </p>}
+      {visible.map((item, index) => {
+        const { category, title, detail, question_index: questionIndex } = item
+        const anchor = `qa-${questionIndex}-at-${item.start_sec}`
+        return (
+          <article key={index} className={`review-item ${category}`}>
+            <div className="review-title">
+              <span>{CATEGORIES[category]}</span>
+              <h4>{title || detail}</h4>
+            </div>
+            {title && detail && <p>{detail}</p>}
+            {category === 'pending' ? <small>未匹配到对应回答，请先核对录屏。</small> : (
+              <Link to={{ hash: '#' + anchor, search: `?recordingId=${recordingId}` }} className="citation">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9v2m4-6v10m4-13v16m4-13v10m4-8v6"/></svg>
+                Q{questionIndex} <time>{item.time_range}</time> 查看转写
+              </Link>
+            )}
+          </article>
+        )
+      })}
+    </section>
+  )
 }
 
-function formatImprovementAction(item) {
-  if (typeof item === 'string') return item
-  if (!item || typeof item !== 'object') return ''
-  const title = String(item.title || '').trim()
-  const detail = String(item.detail || '').trim()
-  if (title && detail) return `${title}：${detail}`
-  return title || detail
+function Transcript({ pair, activeHash }) {
+  const sources = (pair.evidence || []).filter((row) => row.time_range)
+  if (!sources.length) return <p className="report-hint">待核对 · 暂无可定位的转写片段</p>
+  return (
+    <div className="qa-transcript">
+      <div>转写片段 <span>角色由程序推断</span></div>
+      {sources.map((row) => (
+        <div className="transcript-line" id={`qa-${pair.question_index}-at-${row.start_sec}`}
+          aria-current={activeHash === `#qa-${pair.question_index}-at-${row.start_sec}` ? 'location' : undefined}
+          key={row.anchor} tabIndex={-1}>
+          <time>{row.time_range}</time>
+          <strong>{row.speaker === 'interviewer' ? '面试官' : '候选人'}</strong>
+          <p>{row.excerpt}</p>
+          <a className="source-return" href="#feedback">返回复盘意见</a>
+        </div>
+      ))}
+    </div>
+  )
 }
 
-function openQaDetailById(anchorId) {
-  if (!anchorId) return
-  const target = document.getElementById(anchorId)
+function revealQuestion(anchor) {
+  const target = document.getElementById(anchor)
   if (!target) return
-  if (target.tagName === 'DETAILS') target.open = true
+  const detail = target.closest('details')
+  if (detail) detail.open = true
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({ block: window.matchMedia('(max-width: 860px)').matches ? 'center' : 'nearest' })
+}
+
+function QuestionList({ report }) {
+  const [showRaw, setShowRaw] = useState(false)
+  const location = useLocation()
+  const pairs = showRaw ? report.qa_pairs_raw : report.qa_pairs
+  useEffect(() => {
+    if (location.hash.startsWith('#qa-')) revealQuestion(location.hash.slice(1))
+  }, [location.key, location.hash])
+
+  return (
+    <section className="questions" id="questions">
+      <div className="review-head">
+        <h3>问答对照</h3>
+        {report.qa_pairs_raw?.length > 0 && (
+          <div role="group" aria-label="问答版本">
+            <button aria-pressed={!showRaw} onClick={() => setShowRaw(false)}>整理后</button>
+            <button aria-pressed={showRaw} onClick={() => setShowRaw(true)}>原始问答</button>
+          </div>
+        )}
+      </div>
+      {!pairs?.length ? <p className="report-hint">暂无问答。</p> : (
+        <>
+          <select aria-label="按题号定位" value="" onChange={(event) => revealQuestion(event.target.value)}>
+            <option value="" disabled>共 {pairs.length} 组问答，按题号定位</option>
+            {pairs.map((pair) => (
+              <option key={pair.question_index} value={`qa-${pair.question_index}`}>
+                Q{pair.question_index}　{pair.question}
+              </option>
+            ))}
+          </select>
+          <div className="qa-list">
+            {pairs.map((pair, index) => (
+              <details key={pair.question_index} id={`qa-${pair.question_index}`} open={index === 0} tabIndex={-1}>
+                <summary><span>Q{pair.question_index}</span>{pair.question}</summary>
+                <p className="qa-answer">{pair.answer}</p>
+                <Transcript pair={pair} activeHash={report.review.mode !== 'practice' ? location.hash : ''} />
+              </details>
+            ))}
+          </div>
+        </>
+      )}
+      <a className="return-link" href="#report-summary">返回复盘</a>
+    </section>
+  )
+}
+
+function ReportBody({ report }) {
+  const { review, recording_id: recordingId } = report
+  const practice = review.mode === 'practice'
+  return (
+    <div className="report-workspace">
+      <div className="review-column">
+        <section id="report-summary" className="report-summary">
+          <h3>{practice ? '自查模式' : review.mode === 'legacy' ? '历史摘要 · 待核对' : '本场摘要'}</h3>
+          <p>{review.summary || '暂无摘要，可直接查看问答。'}</p>
+          <a className="jump-link" href="#questions">查看问答对照</a>
+        </section>
+        {!practice && <ReviewItems items={review.items} recordingId={recordingId} />}
+        {review.actions.length > 0 && (
+          <section className="review-actions">
+            <h3>{practice ? '自查练习' : '下一次怎么答'}</h3>
+            <ol>{review.actions.map((action, index) => <li key={index}>{action}</li>)}</ol>
+          </section>
+        )}
+        <p className="report-hint">时间段用于核对转写，不代表评价已经证实。</p>
+      </div>
+      <QuestionList report={report} />
+    </div>
+  )
 }
 
 export default function ReportPage() {
-  const [search] = useSearchParams()
-  const defaultRecordingId = useMemo(() => search.get('recordingId') || '', [search])
-  const [recordings, setRecordings] = useState([])
-  const [recordingId, setRecordingId] = useState(defaultRecordingId)
+  const [search, setSearch] = useSearchParams()
+  const [recordings, setRecordings] = useState(null)
   const [report, setReport] = useState(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [showRawQa, setShowRawQa] = useState(false)
+  const [reload, setReload] = useState(0)
+  const requestedId = search.get('recordingId')
+  const selected = requestedId ? recordings?.find((item) => item.asset_id === requestedId)
+    : recordings?.find((item) => item.has_report) || recordings?.[0]
+  const recordingId = selected?.asset_id
+  const ready = selected?.has_report
+  const visible = report && report.recording_id === recordingId && ready
 
-  const loadAssets = async () => {
-    try {
-      const res = await api.getCurrentAssets()
-      setRecordings(res.recordings || [])
-      if (!recordingId && res.recordings?.length) {
-        const first = res.recordings.find((i) => i.has_report) || res.recordings[0]
-        setRecordingId(first.asset_id)
-      }
-    } catch (e) {
-      setError(`加载录屏列表失败：${toErrorMessage(e)}`)
-    }
-  }
-
-  useEffect(() => { loadAssets() }, [])
   useEffect(() => {
-    if (defaultRecordingId) setRecordingId(defaultRecordingId)
-  }, [defaultRecordingId])
+    let current = true
+    api.getCurrentAssets().then((payload) => {
+      if (current) setRecordings(payload.recordings || [])
+    }).catch((error) => {
+      if (current) setError(`录屏列表加载失败：${error.message}`)
+    })
+    return () => { current = false }
+  }, [reload])
 
-  const loadReport = async (id = recordingId) => {
-    if (!id) return setError('请先选择录屏。')
-    try {
-      const payload = await api.getReport(id)
+  useEffect(() => {
+    setError('')
+    if (!ready) return
+    let current = true
+    api.getReport(recordingId).then((payload) => {
+      if (!current) return
+      if (payload.recording_id !== recordingId || !payload.review) throw new Error('报告内容不完整，请检查分析服务。')
       setReport(payload)
-      setNotice('报告加载成功。')
-      setError('')
-    } catch (e) {
-      setError(`加载报告失败：${toErrorMessage(e)}`)
-      setReport(null)
-    }
+    }).catch((error) => {
+      if (current) setError(`报告加载失败：${error.message}`)
+    })
+    return () => { current = false }
+  }, [recordingId, ready])
+
+  function refresh() {
+    setError('')
+    setReport(null)
+    setRecordings(null)
+    setReload((value) => value + 1)
   }
-
-  const downloadNotes = async () => {
-    const target = report?.recording_id || recordingId
-    if (!target) return
-    try {
-      const markdown = await api.getReportNotes(target)
-      const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = buildNotesFilename(target)
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-      setNotice('Markdown 报告已下载。')
-    } catch (e) {
-      setError(`下载失败：${toErrorMessage(e)}`)
-    }
-  }
-
-  const qaPairs = showRawQa ? (report?.qa_pairs_raw || report?.qa_pairs || []) : (report?.qa_pairs || [])
-
-  useEffect(() => {
-    const hash = window.location.hash || ''
-    if (!hash.startsWith('#qa-')) return
-    const anchorId = hash.slice(1)
-    const timer = window.setTimeout(() => openQaDetailById(anchorId), 80)
-    return () => window.clearTimeout(timer)
-  }, [qaPairs])
-
-  const highlights = (report?.feedback || []).filter((item) => looksPositiveItem(item?.title || '', item?.detail || ''))
-  const weaknesses = [
-    ...(report?.feedback || []).filter((item) => !looksPositiveItem(item?.title || '', item?.detail || '')),
-    ...(report?.missing_points || []),
-  ]
 
   return (
-    <section className="stack report-page">
-      <div className="hero compact">
+    <section className="report-page">
+      <header className="report-header">
         <h2>分析报告</h2>
-        <p>一场录屏对应一份可追溯分析报告，支持目录跳转与问答折叠浏览。</p>
-      </div>
-      {error && <div className="card error">{error}</div>}
-      {notice && <div className="card status">{notice}</div>}
-
-      <article className="card">
-        <h3>选择录屏</h3>
-        <select value={recordingId} onChange={(e) => setRecordingId(e.target.value)} disabled={!recordings.length}>
-          {!recordings.length ? <option value="">暂无录屏</option> : recordings.map((item) => <option key={item.asset_id} value={item.asset_id}>{item.file_name} / {labelOf(item.latest_job?.status, STATUS_LABEL)} / {formatTime(item.created_at)}</option>)}
-        </select>
-        <div className="inline-actions">
-          <button onClick={() => loadReport(recordingId)}>加载报告</button>
-          <button className="secondary" onClick={downloadNotes}>下载报告</button>
-          {recordingId && <Link className="button-link secondary" to={`/mock?recordingId=${recordingId}`}>模型面试</Link>}
+        {recordings?.length > 0 && (
+          <select aria-label="选择录屏" value={recordingId || ''} onChange={(event) => setSearch({ recordingId: event.target.value })}>
+            {!selected && <option value="">选择录屏</option>}
+            {recordings.map((item) => (
+              <option key={item.asset_id} value={item.asset_id}>
+                {item.file_name}　{item.created_at && new Date(item.created_at).toLocaleDateString('zh-CN')}
+              </option>
+            ))}
+          </select>
+        )}
+        {visible && <ReportActions recordingId={recordingId} key={recordingId} />}
+      </header>
+      {error ? <div className="report-message" role="alert">{error}<button onClick={refresh}>重试</button></div>
+        : !recordings ? <p role="status">正在读取录屏列表…</p>
+        : !selected ? <div className="report-message">
+          {requestedId ? '当前列表没有这条录屏，请重新选择。' : '上传一段面试录屏，分析完成后就能在这里查看报告。'}
+          <Link to="/">前往资源管理</Link>
         </div>
-      </article>
-
-      {report && (
-        <>
-          <article className="card">
-            <h3>报告摘要</h3>
-            <p>{report.experience_digest || '-'}</p>
-          </article>
-
-          <article className="card">
-            <div className="resource-header">
-              <h3>面经问答</h3>
-              <button className="secondary" onClick={() => setShowRawQa((v) => !v)}>{showRawQa ? '切换到润色后问答' : '切换到原始问答'}</button>
-            </div>
-
-            {!qaPairs.length ? <p className="muted">暂无问答。</p> : (
-              <div className="qa-layout">
-                <aside className="qa-toc">
-                  <h4>目录导航</h4>
-                  {qaPairs.map((qa) => {
-                    const title = String(qa.question || '').trim()
-                    return (
-                      <a key={`toc-${qa.question_index}`} href={`#qa-${qa.question_index}`} onClick={() => openQaDetailById(`qa-${qa.question_index}`)}>
-                        {`Q${qa.question_index} ${title.slice(0, 20)}${title.length > 20 ? '...' : ''}`}
-                      </a>
-                    )
-                  })}
-                </aside>
-
-                <div className="qa-list">
-                  {qaPairs.map((qa, idx) => (
-                    <details key={`qa-${qa.question_index}`} id={`qa-${qa.question_index}`} className="qa-detail" defaultOpen={idx < 2}>
-                      <summary>{`Q${qa.question_index} · ${String(qa.question || '').slice(0, 48)}${String(qa.question || '').length > 48 ? '...' : ''}`}</summary>
-                      <div className="qa-block">
-                        <p><strong>问题：</strong>{qa.question}</p>
-                        <p><strong>回答：</strong>{qa.answer}</p>
-                      </div>
-                    </details>
-                  ))}
-                </div>
-              </div>
-            )}
-          </article>
-
-          <div className="grid two">
-            <article className="card">
-              <h3>表现亮点</h3>
-              {!highlights.length ? <p className="muted">暂无。</p> : <ul>{highlights.map((i, idx) => <li key={`h-${idx}`}>{i.title}：{i.detail}</li>)}</ul>}
-            </article>
-
-            <article className="card">
-              <h3>待改进点</h3>
-              {!weaknesses.length ? <p className="muted">暂无。</p> : <ul>{weaknesses.map((i, idx) => <li key={`w-${idx}`}>{i.title}：{i.detail}</li>)}</ul>}
-            </article>
-          </div>
-
-          <article className="card">
-            <h3>改进动作</h3>
-            <ul>{(report.improvement_actions || []).map((i, idx) => <li key={`a-${idx}`}>{formatImprovementAction(i)}</li>)}</ul>
-          </article>
-        </>
-      )}
+        : !ready ? <div className="report-message">
+          {STATUS_LABEL[selected.latest_job?.status] || '报告尚未生成'}
+          <Link to="/tasks">查看任务</Link><button onClick={refresh}>刷新状态</button>
+        </div>
+        : visible ? <ReportBody report={report} key={recordingId} /> : <p role="status">正在读取分析报告…</p>}
     </section>
   )
 }

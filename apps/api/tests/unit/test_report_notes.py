@@ -27,6 +27,7 @@ def test_render_report_notes_markdown_contains_core_sections():
     markdown = render_report_notes_markdown(report)
 
     assert '# 面经整理（基于录屏）' in markdown
+    assert '回退转写或来源不明，待核对' in markdown
     assert '## 提取问答' in markdown
     assert '**回答**' in markdown
     assert '## 表现亮点' in markdown

@@ -54,7 +54,7 @@ from retro_app.schemas.api import (
 from retro_app.services.hash_utils import sha256_file
 from retro_app.services.mock_generation import filter_questions_by_resources
 from retro_app.services.evidence import make_evidence
-from retro_app.services.report_notes import render_report_notes_markdown
+from retro_app.services.report_notes import render_report_notes_markdown, report_for_display
 from retro_app.services.structuring import guess_topic
 
 
@@ -1113,7 +1113,8 @@ def get_report(recording_id: str, db: Session = Depends(get_db_session)):
     report = db.scalar(select(RetroReport).where(RetroReport.recording_asset_id == recording_id))
     if not report:
         raise HTTPException(status_code=404, detail='report not found')
-    return _json_loads(report.report_json, {})
+    payload = _json_loads(report.report_json, {})
+    return report_for_display(payload if isinstance(payload, dict) else {})
 
 
 @router.get('/reports/{recording_id}/notes')
@@ -1630,8 +1631,8 @@ def dashboard_current(db: Session = Depends(get_db_session)):
     if latest_report:
         payload = _json_loads(latest_report.report_json, {})
         if isinstance(payload, dict):
-            for item in payload.get('feedback', []):
-                if isinstance(item, dict):
+            for item in report_for_display(payload)['review']['items']:
+                if item['category'] == 'improvement':
                     weak_points.append(item.get('title', ''))
 
     return {

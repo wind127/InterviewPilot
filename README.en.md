@@ -9,6 +9,8 @@ real Q&A extraction, analysis report, and mock interview questions.
 
 - Local-first data and model cache
 - End-to-end flow: Resource Management -> Analysis Report -> Mock Interview -> Task Center
+- Review evidence: filter by citation status and click a timestamp to open the matching transcript passage. Speaker roles are inferred; matching text does not verify the assessment.
+- The report and Markdown export share classification and deduplication. Only explicitly positive feedback linked to a candidate answer can appear as a strength. Demo transcripts and model fallback use practice prompts instead of personal assessments.
 - Observable jobs: stage, progress, duration, executor, and ETA (estimated remaining time)
 - Pluggable providers: LLM / ASR
 
