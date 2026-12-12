@@ -124,8 +124,11 @@ function revealQuestion(anchor) {
 }
 
 function QuestionList({ report }) {
-  const [showRaw, setShowRaw] = useState(false)
   const location = useLocation()
+  // Evidence anchors refer to the organized transcript. Even a second click on
+  // the same citation creates a navigation and must leave the raw view.
+  const [rawVisit, setRawVisit] = useState(null)
+  const showRaw = rawVisit === location.key
   const pairs = showRaw ? report.qa_pairs_raw : report.qa_pairs
   useEffect(() => {
     if (location.hash.startsWith('#qa-')) revealQuestion(location.hash.slice(1))
@@ -137,8 +140,8 @@ function QuestionList({ report }) {
         <h3>问答对照</h3>
         {report.qa_pairs_raw?.length > 0 && (
           <div role="group" aria-label="问答版本">
-            <button aria-pressed={!showRaw} onClick={() => setShowRaw(false)}>整理后</button>
-            <button aria-pressed={showRaw} onClick={() => setShowRaw(true)}>原始问答</button>
+            <button aria-pressed={!showRaw} onClick={() => setRawVisit(null)}>整理后</button>
+            <button aria-pressed={showRaw} onClick={() => setRawVisit(location.key)}>原始问答</button>
           </div>
         )}
       </div>
@@ -157,7 +160,7 @@ function QuestionList({ report }) {
               <details key={pair.question_index} id={`qa-${pair.question_index}`} open={index === 0} tabIndex={-1}>
                 <summary><span>Q{pair.question_index}</span>{pair.question}</summary>
                 <p className="qa-answer">{pair.answer}</p>
-                <Transcript pair={pair} activeHash={report.review.mode !== 'practice' ? location.hash : ''} />
+                <Transcript pair={pair} activeHash={!showRaw && report.review.mode !== 'practice' ? location.hash : ''} />
               </details>
             ))}
           </div>
