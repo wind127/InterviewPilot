@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import ReportTrend from './ReportTrend.jsx'
 import '../styles/report.css'
 
 const STATUS_LABEL = { queued: '排队中', processing: '处理中', needs_retry: '待重试', failed: '分析失败' }
@@ -262,7 +263,10 @@ export default function ReportPage() {
           {STATUS_LABEL[selected.latest_job?.status] || '报告尚未生成'}
           <Link to="/tasks">查看任务</Link><button onClick={refresh}>刷新状态</button>
         </div>
-        : visible ? <ReportBody report={report} key={recordingId} /> : <p role="status">正在读取分析报告…</p>}
+        : visible ? <div key={recordingId}>
+          <ReportTrend recordings={recordings} selected={selected} report={report} />
+          <ReportBody report={report} />
+        </div> : <p role="status">正在读取分析报告…</p>}
     </section>
   )
 }

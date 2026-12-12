@@ -35,5 +35,7 @@ jobs:
           node-version: "20"
       - name: Install
         run: npm install
+      - name: Test historical report comparisons
+        run: node --test tests/reportTrend.test.mjs
       - name: Build
         run: npm run build

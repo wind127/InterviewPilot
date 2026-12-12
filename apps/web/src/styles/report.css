@@ -95,6 +95,36 @@
 .report-page a { color: var(--teal); }
 .report-page [role="alert"] { color: #a13924; }
 
+.report-trend {
+  padding: 18px 22px;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.report-trend .review-head { flex-wrap: wrap; gap: 10px; margin-bottom: 0; }
+.report-trend select { width: min(100%, 340px); text-overflow: ellipsis; }
+.report-trend .report-hint { margin: 8px 0 0; }
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.trend-grid article {
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--wash);
+  min-width: 0;
+  font-size: 14px;
+}
+.trend-grid strong { display: block; }
+.trend-meter { margin: 12px 0 6px; height: 6px; background: var(--line); border-radius: 6px; }
+.trend-meter span { display: block; height: 100%; background: var(--teal); border-radius: inherit; }
+.trend-grid p { color: var(--muted); margin: 4px 0; }
+.report-trend summary { color: var(--teal); cursor: pointer; padding: 5px 0; }
+.report-trend details div { margin: 4px 0; font-size: 14px; }
+
 .report-page select,
 .report-page button,
 .report-page .practice-link {
