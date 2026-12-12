@@ -39,14 +39,17 @@ export function summarizeRecording(asset, report) {
     const anchors = pair.evidence.filter(source => source?.start_sec === item.start_sec && source.time_range)
     const source = anchors[0]
     if (anchors.length !== 1 || source.speaker !== 'candidate' || source.time_range !== item.time_range ||
-        typeof source.excerpt !== 'string' || !source.excerpt.trim()) continue
+        typeof source.excerpt !== 'string' || !source.excerpt.replace(/\p{Cf}/gu, '').trim()) continue
     covered.add(index)
     const group = byCategory[item.category]
     if (!group.has(index)) group.set(index, item)
     if (item.category !== 'improvement') continue
-    const description = [item.title, item.detail].filter(Boolean).join(' ')
+    const description = [item.title, item.detail].filter(value => typeof value === 'string')
+      .join(' ').normalize('NFKC')
+      .replace(/[\p{Script=Latin}\p{M}\p{N}_]+/gu, word =>
+        /[^\x00-\x7f]/.test(word) ? word.replace(/[a-z]+/gi, '·') : word)
     for (const [theme, pattern] of themes) {
-      if (pattern.test(description) && !focus.has(theme)) focus.set(theme, item)
+      if (pattern.test(description) && !focus.has(theme)) focus.set(theme, { ...item, excerpt: source.excerpt.trim() })
     }
   }
   if (!covered.size) return null
@@ -61,4 +64,25 @@ export function repeatedFocus(summaries) {
       asset: row.asset, item: row.focus.get(theme),
     })),
   })).filter(row => row.examples.length >= 2)
+}
+
+const drills = {
+  '成果与量化': ['用 60 秒讲清起点、你的动作和结果。没有可靠数字时，说明能查到的证据。', '如果删掉你的动作，结果还会发生吗？你如何区分自己的贡献和外部变化？', '基线、结果和统计口径可以核对'],
+  '表达与结构': ['先给结论，再用一个情境和两个动作支撑结论。最后补一句结果。', '如果只剩 20 秒，哪一句最能回答原问题？', '首句直接回答问题，后续有具体例子'],
+  '技术与取舍': ['在同一约束下比较两套方案，解释选择和放弃的代价。', '哪个约束变化时你会改选另一方案？说出验证它的方法。', '有替代方案、选择依据和失效条件'],
+  '协作与职责': ['用一次具体分歧区分团队目标、你的决定和对方的反馈。', '对方当时为什么不同意？你根据哪条反馈改变了做法？', '能区分个人动作和团队成果'],
+}
+
+// Input follows the timeline in the report. A theme must have a current anchor.
+export function trainingPlan(summaries) {
+  const current = summaries.at(-1)
+  if (!current) return []
+  const history = new Map(summaries.map(row => [row.asset.asset_id, row]))
+  return Array.from(current.focus, ([theme, item]) => {
+    const [prompt, followUp, criterion] = drills[theme]
+    const examples = Array.from(history.values()).filter(row => row.focus.has(theme))
+    return { theme, asset: current.asset, item, excerpt: item.excerpt,
+      count: examples.length, prompt, followUp, criterion,
+      previous: examples.slice(0, -1).reverse().map(row => ({ asset: row.asset, item: row.focus.get(theme) })) }
+  }).sort((a, b) => b.count - a.count || a.item.start_sec - b.item.start_sec)
 }

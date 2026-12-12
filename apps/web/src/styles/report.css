@@ -125,6 +125,17 @@
 .report-trend summary { color: var(--teal); cursor: pointer; padding: 5px 0; }
 .report-trend details div { margin: 4px 0; font-size: 14px; }
 
+.practice { margin-top: 18px; padding: clamp(14px, 2vw, 24px); border: 1px solid #c1ded7; border-radius: 14px; background: #f6fcfa; overflow-wrap: anywhere; }
+.practice header, .practice-choices { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.practice header { justify-content: space-between; color: var(--teal); margin-bottom: 14px; }
+.practice header h4 { margin: 0; font-size: 18px; }
+.practice button { background: white; border: 1px solid #b7d5ce; padding: 8px 12px; border-radius: 8px; color: var(--teal); cursor: pointer; }
+.practice button[aria-pressed="true"], .practice > button { background: #12685d; color: white; }
+.practice textarea { resize: vertical; width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #b7d5ce; border-radius: 8px; }
+.practice blockquote { margin: 16px 0 4px; padding: 4px 12px; border-left: 3px solid #419485; white-space: pre-wrap; }
+.practice a, .practice summary { font-size: 13px; color: var(--teal); cursor: pointer; }
+.practice p { line-height: 1.65; }
+
 .report-page select,
 .report-page button,
 .report-page .practice-link {

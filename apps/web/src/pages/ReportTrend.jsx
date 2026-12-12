@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
-import { earlierRecordings, repeatedFocus, summarizeRecording } from './reportTrend.mjs'
+import { earlierRecordings, repeatedFocus, summarizeRecording, trainingPlan } from './reportTrend.mjs'
 
 const categories = { strength: '亮点', improvement: '待改进', observation: '观察' }
 const dateOf = asset => new Date(asset.created_at).toLocaleDateString('zh-CN')
@@ -13,6 +13,41 @@ function Source({ asset, item }) {
       {dateOf(asset)} · Q{item.question_index} · {item.time_range}　{item.title || item.detail}
     </Link>
   )
+}
+
+function Practice({ rows }) {
+  const cards = trainingPlan(rows)
+  const [selected, setSelected] = useState('')
+  const [work, setWork] = useState({})
+  const card = cards.find(entry => entry.theme === selected) ?? cards[0]
+  if (!card) return null
+  const state = work[card.theme] ?? {}
+  const update = patch => setWork(prev => ({ ...prev, [card.theme]: { ...prev[card.theme], ...patch } }))
+  const done = cards.filter(entry => work[entry.theme]?.rating === '已做到').length
+  return <section className="practice" aria-label="循证练习">
+    <header><h4>本场练习</h4><span aria-live="polite">自评达标 {done} / {cards.length}</span></header>
+    <div className="practice-choices">{cards.map(entry => <button key={entry.theme}
+      aria-pressed={entry.theme === card.theme} onClick={() => setSelected(entry.theme)}>
+      {entry.theme} · 见于 {entry.count} 场{work[entry.theme]?.rating && ' · ' + work[entry.theme].rating}
+    </button>)}</div>
+    <blockquote>{card.excerpt}</blockquote>
+    <Source asset={card.asset} item={card.item} />
+    {card.previous.length > 0 && <details><summary>对照此前的原话</summary>
+      {card.previous.map(({ asset, item }) => <div key={asset.asset_id}>
+        <p>{item.excerpt}</p><Source asset={asset} item={item} />
+      </div>)}</details>}
+    <p><strong>第一轮　</strong>{card.prompt}</p>
+    <textarea aria-label="重答草稿" rows={3} maxLength={2400} placeholder="写下新的回答，也可以直接口述"
+      value={state.draft ?? ''} onChange={event => update({ draft: event.target.value, rating: '' })} />
+    {!state.reveal ? <button onClick={() => update({ reveal: true })}>进入追问</button> : <>
+      <p><strong>追问　</strong>{card.followUp}</p>
+      <p>对照自评　{card.criterion}</p>
+      <div className="practice-choices">{['再练一次', '已做到'].map(rating =>
+        <button key={rating} aria-pressed={state.rating === rating}
+          onClick={() => update({ rating, reveal: rating !== '再练一次' })}>{rating}</button>)}</div>
+    </>}
+    <p className="report-hint">只列本场有原话的改进主题，按涉及场次排序。草稿与自评仅在本页保留，切换报告或刷新会清空。</p>
+  </section>
 }
 
 function TrendRows({ rows }) {
@@ -67,7 +102,8 @@ export default function ReportTrend({ recordings, selected, report }) {
     return () => { active = false }
   }, [choice, current, previous, retry])
 
-  if (!previous.length || !current) return null
+  if (!current) return null
+  if (!previous.length) return <Practice key={selected.asset_id} rows={[current]} />
   return (
     <section className="report-trend" aria-label="历史表现对比">
       <div className="review-head">
@@ -88,6 +124,7 @@ export default function ReportTrend({ recordings, selected, report }) {
         {result.skipped > 0 && <p role="status">已排除 {result.skipped} 场自查、旧版或缺少有效引用的报告。</p>}
         {result.rows.length > 0 && <TrendRows rows={[...result.rows, current]} />}
       </>}
+      <Practice key={selected.asset_id} rows={[...(result?.rows ?? []), current]} />
     </section>
   )
 }
