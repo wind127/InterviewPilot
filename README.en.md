@@ -1,65 +1,44 @@
 # InterviewPilot
 
-Turn **Resume + Interview Recording + Knowledge Base** into actionable outputs:
-real Q&A extraction, analysis report, and mock interview questions.
+**“Conversion went up after the redesign.” How much of that change can you attribute to your work?**
 
-![App Tour](docs/assets/app-tour.gif)
+Practice the follow-up with the words you actually used. InterviewPilot links feedback to timestamped interview answers and highlights topics that keep coming up across recordings.
 
-## Highlights
+[Deploy locally](#docker-setup) · [Interface tour](docs/assets/app-tour.gif) · [中文](README.md)
 
-- Local-first data and model cache
-- End-to-end flow: Resource Management -> Analysis Report -> Mock Interview -> Task Center
-- Review evidence: filter by citation status and click a timestamp to open the matching transcript passage. Speaker roles are inferred; matching text does not verify the assessment.
-- The report and Markdown export share classification and deduplication. Only explicitly positive feedback linked to a candidate answer can appear as a strength. Demo transcripts and model fallback use practice prompts instead of personal assessments.
-- Observable jobs: stage, progress, duration, executor, and ETA (estimated remaining time)
-- Pluggable providers: LLM / ASR
+![A sample practice card in Chinese shows the original answer, a rewrite, a follow-up and a self-check](docs/practice.png)
 
-## Docker Deploy (Recommended)
+## Rehearse one answer
 
-First, configure `apps/api/.env` (DeepSeek is required).
+1. Open a report and choose a comment with a citation. Check the speaker and the surrounding transcript. Speaker roles are inferred.
+2. Pick a practice topic. Try explaining the baseline, your contribution and the result in 60 seconds. If you lack a number, say which evidence you could check.
+3. Reveal the follow-up and assess your answer against the card. Expand earlier answers to compare how you handled the same topic.
 
-The following three deploy options are parallel. **Pick one**:
+Practice cards require an unambiguous link to a candidate statement. Drafts and self-assessments survive view changes in the same recording, but disappear when you switch reports or reload the page.
 
-### Option A: One-click deploy on Windows PowerShell
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/one-click-deploy.ps1
-```
+## Compare interviews
 
-### Option B: One-click deploy on macOS / Linux
+Choose an earlier report or compare up to five recent recordings by upload time. Each bar shows the share of questions with feedback linked to a candidate answer. One question can have both a strength and a suggestion. The comparison runs locally. Repeated themes use keyword matching and may miss paraphrases.
 
-```bash
-bash scripts/one-click-deploy.sh
-```
+Reports and Markdown exports share classification and deduplication rules. Only explicit praise attached to a candidate answer qualifies as a strength. Demo transcripts and model fallback give you practice prompts. Review the evidence before relying on the assessment.
 
-### Option C: Manual Docker Compose deploy
+## Docker setup
+
+Use Git, Docker Compose and a DeepSeek API key. Recordings, résumés and model caches are stored locally by default. **Remote model calls send relevant text to the provider.** Start with synthetic material and check consent before using an actual recording.
 
 ```bash
-docker compose up -d --build
+git clone https://github.com/wind127/InterviewPilot.git
+cd InterviewPilot
 ```
 
-## DeepSeek API Setup (Required)
-
-At minimum, set these fields in `apps/api/.env`:
-
-```env
-RETRO_API_BASE=https://api.deepseek.com/v1
-RETRO_API_KEY=<YOUR_DEEPSEEK_KEY>
-RETRO_LLM_MODEL=deepseek-chat
-```
-
-Full template: `apps/api/.env.example`
-
-After startup:
-- Web: http://localhost:5173
-- API: http://localhost:8000
-- Docs: http://localhost:8000/docs
-
-Stop services:
+Copy [apps/api/.env.example](apps/api/.env.example) to `apps/api/.env` if needed. Set `RETRO_API_KEY` in that file. The template uses `https://api.deepseek.com/v1` and `deepseek-chat`. Keep the key out of version control.
 
 ```bash
-docker compose down
+docker compose --env-file apps/api/.env up -d --build
 ```
 
-## Contributing
+Open the [workspace](http://localhost:5173) or [API docs](http://localhost:8000/docs). Stop with `docker compose down`.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+For the Windows and macOS/Linux deployment scripts, see the [deployment guide](README.md#docker-部署). Speech recognition and language model providers are replaceable.
+
+[Architecture](docs/architecture/system-architecture.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
