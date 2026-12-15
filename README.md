@@ -10,31 +10,38 @@
 
 ## 一键部署
 
-复制给能操作 Docker 的 AI 助手。先启动空白工作台，查看界面无需模型密钥。
+发给能在本机运行 Docker 的 AI 助手。默认用本地 Whisper 转写，使用已选模型整理问答、撰写报告。**远程模型会收到相关转写文本和简历信息，可能产生费用**。只使用获准处理的材料。
 
 ```text
-用 Docker Compose 启动 https://github.com/wind127/InterviewPilot，验证网页和 API 后给我网址，不上传资料。
+按 https://github.com/wind127/InterviewPilot 的 README「正式部署」装好转写和模型报告，缺配置再提示我本机补齐，验证后给我入口。
 ```
+
+### 正式部署
+
+1. 按下方命令安装或复用现有工作台，保留 `apps/api/data/`、模型缓存和配置。只在缺少所选服务的配置时提醒用户在本机填写，勿把密钥贴到聊天或日志。先完成不依赖密钥的构建和本地转写准备。
+2. 打开[工作台](http://localhost:5173)，在用户允许调用模型后，用一段含清晰中文问答的无敏感内容 MP4 验证转写与报告。首次转写需要下载语音模型。不要自行读取私人录屏。缺少合适素材时提示选择，标明尚未验证的步骤。
+3. 在「任务中心」核对结果，并用 [API 文档](http://localhost:8000/docs) 的 `GET /api/v1/jobs/{job_id}` 检查 `provider_backends`。默认转写的 `asr` 应以 `local-faster-whisper:` 开头，`report_synthesizer` 应为 `llm-cloud`。打开报告核对问答与原话。出现 `dummy`、`rule-fallback` 或空问答时，说明受影响的步骤，排查录音、模型权限或返回格式后重试。仅看到 `completed` 不能证明模型报告可用。
+4. 返回网址、实际数据目录和重启命令。以后可在「资源管理」上传获准使用的 MP4，处理结束后查看「分析报告」。
 
 ## Docker 部署
 
-准备 Git 和带 Compose 的 Docker。在可信网络中运行，默认会发布 5173 和 8000 两个端口。
+准备 Git 和带 Compose 的 Docker。默认发布 5173 和 8000 端口，请在可信网络运行。已有项目直接进入原目录。
 
 ```sh
 git clone https://github.com/wind127/InterviewPilot.git
 cd InterviewPilot
-docker compose up -d --build
+docker compose build
 ```
 
-进入 [Web 工作台](http://localhost:5173)，检查 [API 状态](http://localhost:8000/) 返回 `"status":"ok"`。首次构建需要下载镜像和语音识别依赖。用 `docker compose down` 停止。
+若 `apps/api/.env` 不存在，把 [apps/api/.env.example](apps/api/.env.example) 复制为该文件。默认使用 DeepSeek，补齐 `RETRO_API_KEY`。其他兼容服务还需核对 `RETRO_API_BASE` 和 `RETRO_LLM_MODEL`。保留 `RETRO_STRICT_REAL_QA=true`。在仓库根目录运行以下命令，显式加载配置。
 
-### 生成模型报告
+```sh
+docker compose --env-file apps/api/.env up -d
+```
 
-1. 将 [apps/api/.env.example](apps/api/.env.example) 复制为 `apps/api/.env`。若已有此文件，保留原配置。默认使用 DeepSeek，在本机填写 `RETRO_API_KEY`。不要把密钥发到聊天或提交到 Git。
-2. 在仓库根目录执行 `docker compose --env-file apps/api/.env up -d --build` 载入配置。首次本地转写还需下载语音模型。
-3. 先用虚构材料试跑。录屏、简历和模型缓存默认保存在本机，**远程模型会收到相关文本**。使用真实录屏前请确认已获许可。
+[API 状态](http://localhost:8000/) 应显示 `"status":"ok"`。配置改动后重跑上面的启动命令。日常停止与恢复用 `docker compose stop` 和 `docker compose start`。录屏、数据库和模型默认在 `apps/api/data/`，迁移前先停止服务并备份整个目录。
 
-[API 文档](http://localhost:8000/docs) · [上传示例](docs/assets/upload-flow.png) · [报告示例](docs/assets/report-view.png)
+[上传示例](docs/assets/upload-flow.png) · [报告示例](docs/assets/report-view.png)
 
 ## 再答一次，练到能解释为止
 
@@ -92,7 +99,7 @@ python -m venv .venv
 .\.venv\Scripts\activate
 pip install -e .[dev,local-asr]
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
-# 启动前在 .env 中配置模型密钥
+# 在本机 .env 中补齐尚未设置的模型配置
 uvicorn retro_app.main:app --reload --port 8000
 ```
 

@@ -10,25 +10,26 @@ Preparing for your next interview? Jump from a comment to the answer you gave on
 
 ## Docker setup
 
-Paste this into an assistant with Docker access. You can open the workspace without a model key.
+Give this prompt to an assistant with terminal and Docker access. The default setup transcribes audio locally. Remote analysis sends relevant transcript and résumé text to your provider and may incur charges.
 
 ```text
-Run https://github.com/wind127/InterviewPilot with Compose, check the UI and API and share the local URLs. Skip uploads.
+Use the README.en.md setup in https://github.com/wind127/InterviewPilot. Verify transcription and AI reports. Prompt me locally only for missing settings.
 ```
 
-Or run these commands with Git and Docker Compose on a trusted network. Compose publishes ports 5173 and 8000.
+### Personal deployment
+
+1. Use Git and Docker Compose on a trusted network. Keep existing configuration and data. For a new install, run the commands below. Compose publishes ports 5173 and 8000.
 
 ```sh
 git clone https://github.com/wind127/InterviewPilot.git
 cd InterviewPilot
-docker compose up -d --build
+docker compose build
 ```
 
-Open the [workspace](http://localhost:5173) and look for `"status":"ok"` at the [API root](http://localhost:8000/). Stop both services with `docker compose down`.
-
-**For model-generated reports**, copy [apps/api/.env.example](apps/api/.env.example) to `apps/api/.env` if missing. Set `RETRO_API_KEY` locally for the default DeepSeek provider and run `docker compose --env-file apps/api/.env up -d --build` from the repository root. Keep the key private. Local transcription downloads a model on first use.
-
-Recordings, résumés and model caches stay on disk by default. **Remote model calls send relevant text to the provider.** Try synthetic material first and check consent before using real recordings.
+2. If missing, copy [apps/api/.env.example](apps/api/.env.example) to `apps/api/.env`. For DeepSeek, set `RETRO_API_KEY` locally if needed. For another compatible provider also check `RETRO_API_BASE` and `RETRO_LLM_MODEL`. Keep `RETRO_STRICT_REAL_QA=true`. Never paste secrets into chat. Start with `docker compose --env-file apps/api/.env up -d`.
+3. Check the [workspace](http://localhost:5173) and [API](http://localhost:8000/). With permission to call the model, process a nonsensitive MP4 with clear Mandarin questions and answers. The first transcription downloads the speech model. If a clip is needed, ask for one or mark the analysis as unverified.
+4. Check `provider_backends` via [GET /api/v1/jobs/{job_id}](http://localhost:8000/docs). With the default setup, `asr` should start with `local-faster-whisper:` and `report_synthesizer` should be `llm-cloud`. Check answers against the transcript. Investigate dummy output, rule fallback or missing answers even if the job completed.
+5. Share the workspace URL, data folder and restart steps. Use `docker compose stop` and `docker compose start` for daily use. Repeat the `--env-file` command after changes. Back up `apps/api/data/` before moving installations.
 
 ## Rehearse one answer
 
