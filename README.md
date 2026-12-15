@@ -1,12 +1,40 @@
-# InterviewPilot · 面试复盘助手
+# InterviewPilot · 拿自己的面试录屏练下一轮
 
-**“改版后转化率提高了一些。”如果面试官追问，这里面有多少是你的贡献？**
+**「我重做了结算页，转化率提高了一些。」如果没有你的改动，转化率也会提高吗？**
 
-用自己说过的话练下一轮面试。InterviewPilot 从录屏整理问答，把改进建议连回原话，还能对照多场面试里反复出现的问题。
+准备下一轮面试，手里攒了几场录屏，却不知道该从哪一句练起？点报告里的时间戳，回到自己当时的回答。挑一句重答 60 秒，再接住一次追问。对照上次面试，就能看出自己是否又漏掉了同一个细节。
 
-[开始部署](#docker-部署) · [浏览界面](docs/assets/app-tour.gif) · [比较历史复盘](#比较历史复盘) · [English](README.en.md)
+**[一键部署](#一键部署)** · [看工作台动图](docs/assets/app-tour.gif) · [比较多场面试](#比较历史复盘) · [English](README.en.md)
 
-![合成案例中，同一问题在两场面试出现。候选人重答、接受追问，再根据证据自评](docs/practice.png)
+[![合成案例。00:15 的回答只提到转化率提高，练习卡让求职者区分自己的贡献与同期活动的影响。点击看工作台实录。](docs/practice.png)](docs/assets/app-tour.gif)
+
+## 一键部署
+
+复制给能操作 Docker 的 AI 助手。先启动空白工作台，查看界面无需模型密钥。
+
+```text
+用 Docker Compose 启动 https://github.com/wind127/InterviewPilot，验证网页和 API 后给我网址，不上传资料。
+```
+
+## Docker 部署
+
+准备 Git 和带 Compose 的 Docker。在可信网络中运行，默认会发布 5173 和 8000 两个端口。
+
+```sh
+git clone https://github.com/wind127/InterviewPilot.git
+cd InterviewPilot
+docker compose up -d --build
+```
+
+进入 [Web 工作台](http://localhost:5173)，检查 [API 状态](http://localhost:8000/) 返回 `"status":"ok"`。首次构建需要下载镜像和语音识别依赖。用 `docker compose down` 停止。
+
+### 生成模型报告
+
+1. 将 [apps/api/.env.example](apps/api/.env.example) 复制为 `apps/api/.env`。若已有此文件，保留原配置。默认使用 DeepSeek，在本机填写 `RETRO_API_KEY`。不要把密钥发到聊天或提交到 Git。
+2. 在仓库根目录执行 `docker compose --env-file apps/api/.env up -d --build` 载入配置。首次本地转写还需下载语音模型。
+3. 先用虚构材料试跑。录屏、简历和模型缓存默认保存在本机，**远程模型会收到相关文本**。使用真实录屏前请确认已获许可。
+
+[API 文档](http://localhost:8000/docs) · [上传示例](docs/assets/upload-flow.png) · [报告示例](docs/assets/report-view.png)
 
 ## 再答一次，练到能解释为止
 
@@ -33,35 +61,12 @@
 
 条形表示有意见引用候选人原话的题数占比。亮点与待改进分别按题去重。同一题可同时出现两种意见。展开“多场提到的改进主题”可逐场跳回原文。关键词匹配可能遗漏同义表达，题目难度也可能不同，请结合实例判断变化。前端逻辑测试可在仓库根目录运行 `node --test apps/web/tests/*.test.mjs`。
 
-## Docker 部署
-
-准备 Git、Docker Compose 和 DeepSeek API 密钥。录屏、简历和模型缓存默认保存在本机。**使用远程模型生成报告时，相关文本会发给模型服务。** 请先确认材料可以用于分析，首次体验建议使用虚构资料。
-
-```bash
-git clone https://github.com/wind127/InterviewPilot.git
-cd InterviewPilot
-```
-
-复制 [apps/api/.env.example](apps/api/.env.example) 为 `apps/api/.env`。如果已有配置，直接编辑原文件，保留自己的设置。填好以下三项，不要提交密钥。
-
-```dotenv
-RETRO_API_BASE=https://api.deepseek.com/v1
-RETRO_API_KEY=<YOUR_DEEPSEEK_KEY>
-RETRO_LLM_MODEL=deepseek-chat
-```
-
-在仓库根目录启动，显式让 Compose 读取刚才的配置。
-
-```bash
-docker compose --env-file apps/api/.env up -d --build
-```
-
-打开 [Web 工作台](http://localhost:5173) 或 [API 文档](http://localhost:8000/docs)。停止服务运行 `docker compose down`。
+## 其他启动方式
 
 <details>
 <summary>使用仓库内的启动脚本</summary>
 
-如果已在当前终端设置 `RETRO_API_KEY`，也可以按系统选择脚本。脚本会更新本地配置，使用默认 DeepSeek 地址和模型。
+仅在当前终端已设置 `RETRO_API_KEY` 时使用。脚本会改写本地配置中的网关和模型为 DeepSeek 默认值，启动时从当前终端读取密钥。若密钥只保存在文件里，请用上方带 `--env-file` 的命令。
 
 Windows PowerShell
 
@@ -77,9 +82,9 @@ bash scripts/one-click-deploy.sh
 
 </details>
 
-## 本地开发
+### 本地开发
 
-后端：
+后端需要 Python 3.10+。以下为 Windows PowerShell 示例。
 
 ```powershell
 cd apps/api
@@ -91,7 +96,7 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 uvicorn retro_app.main:app --reload --port 8000
 ```
 
-前端：
+另开终端，在仓库根目录使用 Node.js 20+ 启动前端。
 
 ```powershell
 cd apps/web
@@ -108,6 +113,8 @@ npm run dev
 - [发布清单](docs/release-checklist.md)
 - [v1.0 发布说明](docs/release-notes-v1.0.0.md)
 - [贡献指南](CONTRIBUTING.md)
+
+<!-- 2026-12-15 · Codex 校订项目示例与本地部署说明 -->
 
 ## License
 
