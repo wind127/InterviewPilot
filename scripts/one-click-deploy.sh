@@ -18,23 +18,14 @@ if [ ! -f "$env_file" ]; then
   echo "  Created apps/api/.env from .env.example"
 fi
 
-# 固定 DeepSeek 网关与模型默认值。
-grep -q '^RETRO_API_BASE=' "$env_file" && sed -i.bak "s#^RETRO_API_BASE=.*#RETRO_API_BASE=https://api.deepseek.com/v1#" "$env_file" || echo "RETRO_API_BASE=https://api.deepseek.com/v1" >> "$env_file"
-grep -q '^RETRO_LLM_MODEL=' "$env_file" && sed -i.bak "s#^RETRO_LLM_MODEL=.*#RETRO_LLM_MODEL=deepseek-chat#" "$env_file" || echo "RETRO_LLM_MODEL=deepseek-chat" >> "$env_file"
-
-if [ -n "${RETRO_API_KEY:-}" ]; then
-  grep -q '^RETRO_API_KEY=' "$env_file" && sed -i.bak "s#^RETRO_API_KEY=.*#RETRO_API_KEY=${RETRO_API_KEY}#" "$env_file" || echo "RETRO_API_KEY=${RETRO_API_KEY}" >> "$env_file"
-fi
-
-rm -f "$env_file.bak"
-
-if ! grep -Eq '^RETRO_API_KEY\s*=\s*\S+' "$env_file"; then
+# Do not overwrite settings or persist secrets supplied in the environment.
+if [ -z "${RETRO_API_KEY:-}" ] && ! grep -Eq '^[[:space:]]*RETRO_API_KEY[[:space:]]*=[[:space:]]*[^[:space:]#]' "$env_file"; then
   echo "RETRO_API_KEY is required. Please set it in apps/api/.env and rerun this script." >&2
   exit 1
 fi
 
 echo "[3/4] Starting containers (first run may take several minutes)..."
-docker compose up -d --build
+docker compose --env-file "$env_file" up -d --build
 
 echo "[4/4] Done"
 echo "  Web:  http://localhost:5173"

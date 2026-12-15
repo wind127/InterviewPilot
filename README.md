@@ -10,7 +10,7 @@
 
 ## 一键部署
 
-发给能在本机运行 Docker 的 AI 助手。默认用本地 Whisper 转写，使用已选模型整理问答、撰写报告。**远程模型会收到相关转写文本和简历信息，可能产生费用**。只使用获准处理的材料。
+发给能在本机使用终端的 AI 助手。默认用本地 Whisper 转写，使用已选模型整理问答、撰写报告。**远程模型会收到相关转写文本和简历信息，可能产生费用**。只使用获准处理的材料。
 
 ```text
 按 https://github.com/wind127/InterviewPilot 的 README「正式部署」装好转写和模型报告，缺配置再提示我本机补齐，验证后给我入口。
@@ -18,7 +18,7 @@
 
 ### 正式部署
 
-1. 按下方命令安装或复用现有工作台，保留 `apps/api/data/`、模型缓存和配置。只在缺少所选服务的配置时提醒用户在本机填写，勿把密钥贴到聊天或日志。先完成不依赖密钥的构建和本地转写准备。
+1. 优先使用 Docker Compose。没有 Docker 引擎时按[本机安装](#本机安装)启动工作台，保留 `apps/api/data/`、模型缓存和配置。只在缺少所选服务的配置时提醒用户在本机填写，勿把密钥贴到聊天或日志。先完成不依赖密钥的构建和本地转写准备。
 2. 打开[工作台](http://localhost:5173)，在用户允许调用模型后，用一段含清晰中文问答的无敏感内容 MP4 验证转写与报告。首次转写需要下载语音模型。不要自行读取私人录屏。缺少合适素材时提示选择，标明尚未验证的步骤。
 3. 在「任务中心」核对结果，并用 [API 文档](http://localhost:8000/docs) 的 `GET /api/v1/jobs/{job_id}` 检查 `provider_backends`。默认转写的 `asr` 应以 `local-faster-whisper:` 开头，`report_synthesizer` 应为 `llm-cloud`。打开报告核对问答与原话。出现 `dummy`、`rule-fallback` 或空问答时，说明受影响的步骤，排查录音、模型权限或返回格式后重试。仅看到 `completed` 不能证明模型报告可用。
 4. 返回网址、实际数据目录和重启命令。以后可在「资源管理」上传获准使用的 MP4，处理结束后查看「分析报告」。
@@ -33,7 +33,7 @@ cd InterviewPilot
 docker compose build
 ```
 
-若 `apps/api/.env` 不存在，把 [apps/api/.env.example](apps/api/.env.example) 复制为该文件。默认使用 DeepSeek，补齐 `RETRO_API_KEY`。其他兼容服务还需核对 `RETRO_API_BASE` 和 `RETRO_LLM_MODEL`。保留 `RETRO_STRICT_REAL_QA=true`。在仓库根目录运行以下命令，显式加载配置。
+若 `apps/api/.env` 不存在，把 [apps/api/.env.example](apps/api/.env.example) 复制为该文件。默认使用 [DeepSeek](https://api-docs.deepseek.com/zh-cn/) 的 `deepseek-flash`，补齐 `RETRO_API_KEY`。其他兼容服务还需核对 `RETRO_API_BASE` 和 `RETRO_LLM_MODEL`。保留 `RETRO_STRICT_REAL_QA=true`。在仓库根目录运行以下命令，显式加载配置。
 
 ```sh
 docker compose --env-file apps/api/.env up -d
@@ -89,27 +89,26 @@ bash scripts/one-click-deploy.sh
 
 </details>
 
-### 本地开发
+### 本机安装
 
-后端需要 Python 3.10+。以下为 Windows PowerShell 示例。
+没有 Docker 时，可用 Python 3.10+ 和 Node.js 20+。需要视频抽帧时请在本机安装 FFmpeg 并加入 PATH。首次按上方命令克隆并进入仓库，跳过 Docker 步骤。在 PowerShell 运行下面的命令，按上文配置 `apps/api/.env`。保留已有文件，使用 DeepSeek 旧配置时请先对照[模型名](https://api-docs.deepseek.com/zh-cn/)核对 `RETRO_LLM_MODEL`。
 
 ```powershell
 cd apps/api
-python -m venv .venv
-.\.venv\Scripts\activate
-pip install -e .[dev,local-asr]
+if (!(Test-Path .venv)) { python -m venv .venv }
+.\.venv\Scripts\python.exe -m pip install -e ".[local-asr]"
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
-# 在本机 .env 中补齐尚未设置的模型配置
-uvicorn retro_app.main:app --reload --port 8000
+.\.venv\Scripts\python.exe -m uvicorn retro_app.main:app --host 127.0.0.1 --port 8000
 ```
 
-另开终端，在仓库根目录使用 Node.js 20+ 启动前端。
+另开终端，在仓库根目录启动前端。
 
 ```powershell
-cd apps/web
-npm install
-npm run dev
+npm ci
+npm run dev:web
 ```
+
+打开 [工作台](http://localhost:5173) 和 [API 状态](http://127.0.0.1:8000/)，按「正式部署」第 2 至 4 步验收。两个终端各按 Ctrl+C 即可停止。以后在对应目录重跑每段最后一行即可，数据仍在 `apps/api/data/`。
 
 ## 文档与社区
 

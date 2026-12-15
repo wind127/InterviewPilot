@@ -13,7 +13,7 @@ services:
       RETRO_DATA_DIR: /app/data
       RETRO_API_BASE: ${RETRO_API_BASE:-https://api.deepseek.com/v1}
       RETRO_API_KEY: ${RETRO_API_KEY:-}
-      RETRO_LLM_MODEL: ${RETRO_LLM_MODEL:-deepseek-chat}
+      RETRO_LLM_MODEL: ${RETRO_LLM_MODEL:-deepseek-flash}
       RETRO_ASR_PROVIDER: ${RETRO_ASR_PROVIDER:-local_faster_whisper}
       RETRO_LOCAL_ASR_MODEL: ${RETRO_LOCAL_ASR_MODEL:-tiny}
       RETRO_LOCAL_ASR_DEVICE: ${RETRO_LOCAL_ASR_DEVICE:-cpu}

@@ -28,7 +28,7 @@ uvicorn retro_app.main:app --reload --port 8000
 
 - `RETRO_API_BASE`：`https://api.deepseek.com/v1`
 - `RETRO_API_KEY`：DeepSeek API Key（必填）
-- `RETRO_LLM_MODEL`：`deepseek-chat`
+- `RETRO_LLM_MODEL`：`deepseek-flash`
 - `RETRO_LOCAL_ASR_MODEL`：`tiny|base|small|medium|large-v3`
 - `RETRO_LOCAL_ASR_DEVICE`：`cpu|cuda`
 - `RETRO_STRICT_REAL_QA`：是否严格要求真实转写问答

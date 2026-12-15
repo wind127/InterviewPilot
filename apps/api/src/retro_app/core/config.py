@@ -38,7 +38,7 @@ class AppSettings(BaseSettings):
     # ------------------------------
     api_base: str = 'https://api.deepseek.com/v1'
     api_key: str = ''
-    llm_model: str = 'deepseek-chat'
+    llm_model: str = 'deepseek-flash'
     asr_model: str = 'whisper-1'
     asr_language: str = 'zh'
     llm_timeout_seconds: float = 30.0
