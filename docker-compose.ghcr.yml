@@ -1,0 +1,28 @@
+services:
+  api:
+    image: ghcr.io/wind127/interviewpilot-api:latest
+    ports:
+      - "8000:8000"
+    environment:
+      RETRO_DB_URL: sqlite:////app/data/db/app.db
+      RETRO_DATA_DIR: /app/data
+      RETRO_API_BASE: ${RETRO_API_BASE:-https://api.deepseek.com/v1}
+      RETRO_API_KEY: ${RETRO_API_KEY:-}
+      RETRO_LLM_MODEL: ${RETRO_LLM_MODEL:-deepseek-flash}
+      RETRO_ASR_PROVIDER: ${RETRO_ASR_PROVIDER:-local_faster_whisper}
+      RETRO_LOCAL_ASR_MODEL: ${RETRO_LOCAL_ASR_MODEL:-tiny}
+      RETRO_LOCAL_ASR_DEVICE: ${RETRO_LOCAL_ASR_DEVICE:-cpu}
+      RETRO_LOCAL_MODEL_CACHE_DIR: /app/data/models
+      RETRO_QA_STRUCTURER_PROVIDER: ${RETRO_QA_STRUCTURER_PROVIDER:-llm_or_rule}
+      RETRO_REPORT_SYNTHESIZER_PROVIDER: ${RETRO_REPORT_SYNTHESIZER_PROVIDER:-llm_or_rule}
+      RETRO_STRICT_REAL_QA: ${RETRO_STRICT_REAL_QA:-true}
+      RETRO_UPLOAD_MAX_MB: ${RETRO_UPLOAD_MAX_MB:-4096}
+    volumes:
+      - ./apps/api/data:/app/data
+
+  web:
+    image: ghcr.io/wind127/interviewpilot-web:latest
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
