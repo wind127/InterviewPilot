@@ -1,8 +1,10 @@
 # InterviewPilot · 拿自己的面试录屏练下一轮
 
+[English](README.md) · **简体中文** · **[一键部署](#一键部署)** · [看工作台动图](docs/assets/app-tour.gif) · [比较多场面试](#比较历史复盘)
+
 **「我重做了结算页，转化率提高了一些。」如果没有你的改动，转化率也会提高吗？**
 
-[English](README.md) · **[一键部署](#一键部署)** · [看工作台动图](docs/assets/app-tour.gif) · [比较多场面试](#比较历史复盘)
+[![本地转写](https://img.shields.io/badge/asr-local--first-007f72?style=flat-square)](#docker-部署) [![Python + React](https://img.shields.io/badge/stack-Python%203.10%2B%20%7C%20React-3265bc?style=flat-square)](#本机安装) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml)
 
 准备下一轮面试，手里攒了几场录屏，却不知道该从哪一句练起？点报告里的时间戳，回到自己当时的回答。挑一句重答 60 秒，再接住一次追问。对照上次面试，就能看出自己是否又漏掉了同一个细节。
 
@@ -119,8 +121,6 @@ npm run dev:web
 - [发布清单](docs/release-checklist.md)
 - [v1.0 发布说明](docs/release-notes-v1.0.0.md)
 - [贡献指南](CONTRIBUTING.md)
-
-<!-- 2026-12-15 · Codex 校订项目示例与本地部署说明 -->
 
 ## License
 
