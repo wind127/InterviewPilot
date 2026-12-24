@@ -4,7 +4,7 @@
 
 **“I redesigned checkout and conversion went up.” Would it have gone up anyway?**
 
-[![Local ASR](https://img.shields.io/badge/asr-local--first-007f72?style=flat-square)](#docker-setup) [![Python + React](https://img.shields.io/badge/stack-Python%203.10%2B%20%7C%20React-3265bc?style=flat-square)](#native-local-setup) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml)
+[![Local ASR](https://img.shields.io/badge/asr-local--first-007f72?style=flat-square)](#docker-setup) [![Python + React](https://img.shields.io/badge/stack-Python%203.10%2B%20%7C%20React-3265bc?style=flat-square)](#native-local-setup) [![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-2b7a4b?style=flat-square)](https://github.com/wind127/InterviewPilot/releases/tag/v1.0.0) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml)
 
 Preparing for your next interview with a folder of past recordings, unsure which answer to practice first? Jump from any cited comment straight to what you said on the recording. Re-answer in 60 seconds, take a targeted follow-up question and compare across interviews to see whether you keep skipping the same detail.
 
@@ -39,6 +39,12 @@ If `apps/api/.env` does not exist, copy [apps/api/.env.example](apps/api/.env.ex
 
 ```sh
 docker compose --env-file apps/api/.env up -d
+```
+
+**Or skip local builds with prebuilt GHCR images** (`ghcr.io/wind127/interviewpilot-api:latest` & `ghcr.io/wind127/interviewpilot-web:latest`):
+
+```sh
+docker compose -f docker-compose.ghcr.yml --env-file apps/api/.env up -d
 ```
 
 The [API status endpoint](http://localhost:8000/) should return `"status":"ok"`. Re-run the `up -d` command after changing `.env`. Use `docker compose stop` and `docker compose start` for daily use. Recordings, SQLite data and speech models live in `apps/api/data/`; stop the service and back up that folder before migrating.

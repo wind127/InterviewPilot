@@ -4,7 +4,7 @@
 
 **「我重做了结算页，转化率提高了一些。」如果没有你的改动，转化率也会提高吗？**
 
-[![本地转写](https://img.shields.io/badge/asr-local--first-007f72?style=flat-square)](#docker-部署) [![Python + React](https://img.shields.io/badge/stack-Python%203.10%2B%20%7C%20React-3265bc?style=flat-square)](#本机安装) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml)
+[![本地转写](https://img.shields.io/badge/asr-local--first-007f72?style=flat-square)](#docker-部署) [![Python + React](https://img.shields.io/badge/stack-Python%203.10%2B%20%7C%20React-3265bc?style=flat-square)](#本机安装) [![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-2b7a4b?style=flat-square)](https://github.com/wind127/InterviewPilot/releases/tag/v1.0.0) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml)
 
 准备下一轮面试，手里攒了几场录屏，却不知道该从哪一句练起？点报告里的时间戳，回到自己当时的回答。挑一句重答 60 秒，再接住一次追问。对照上次面试，就能看出自己是否又漏掉了同一个细节。
 
@@ -39,6 +39,12 @@ docker compose build
 
 ```sh
 docker compose --env-file apps/api/.env up -d
+```
+
+**免本机构建，直接拉取 GHCR 预构建镜像**（`ghcr.io/wind127/interviewpilot-api:latest` 与 `interviewpilot-web:latest`）：
+
+```sh
+docker compose -f docker-compose.ghcr.yml --env-file apps/api/.env up -d
 ```
 
 [API 状态](http://localhost:8000/) 应显示 `"status":"ok"`。配置改动后重跑上面的启动命令。日常停止与恢复用 `docker compose stop` 和 `docker compose start`。录屏、数据库和模型默认在 `apps/api/data/`，迁移前先停止服务并备份整个目录。
