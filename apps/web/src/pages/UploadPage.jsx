@@ -74,6 +74,59 @@ function resumeStatusLabel(status) {
   return RESUME_STATUS_LABEL[status] || status || '-'
 }
 
+function statusTone(status) {
+  if (['completed', 'parsed', '已解析'].includes(status)) return 'completed'
+  if (['queued', 'processing', 'needs_retry', 'pending', '待解析'].includes(status)) return 'processing'
+  if (['failed', '解析失败'].includes(status)) return 'failed'
+  return 'neutral'
+}
+
+function UploadDropzoneCard({ title, badge, accept, file, onSelect, onUpload, uploading, buttonLabel, hint }) {
+  const [dragging, setDragging] = useState(false)
+
+  const handleDrop = (event) => {
+    event.preventDefault()
+    setDragging(false)
+    const dropped = event.dataTransfer?.files?.[0] || null
+    if (dropped) onSelect(dropped)
+  }
+
+  return (
+    <article className="card upload-card">
+      <div className="upload-card-head">
+        <h3>{title}</h3>
+        <span className="format-badge">{badge}</span>
+      </div>
+      <label
+        className={`upload-dropzone ${file ? 'has-file' : ''} ${dragging ? 'drag-over' : ''}`}
+        onDragOver={(event) => {
+          event.preventDefault()
+          setDragging(true)
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={handleDrop}
+      >
+        <input
+          className="upload-input-hidden"
+          type="file"
+          accept={accept}
+          onChange={(e) => onSelect(e.target.files?.[0] || null)}
+        />
+        <span className="upload-dropzone-title">{file ? file.name : '点击选择文件或拖拽至此'}</span>
+        <span className="upload-dropzone-meta">
+          {file ? `${formatBytes(file.size)} · 已就绪` : hint}
+        </span>
+      </label>
+      <div className="upload-card-footer">
+        <span className="subtitle">当前文件：{file?.name || '未选择'}</span>
+        <button type="button" onClick={onUpload} disabled={!file || uploading}>
+          {uploading ? '上传中...' : buttonLabel}
+        </button>
+      </div>
+    </article>
+  )
+}
+
 export default function UploadPage() {
   const [resumeFile, setResumeFile] = useState(null)
   const [recordingFile, setRecordingFile] = useState(null)
@@ -219,82 +272,210 @@ export default function UploadPage() {
         <h3>用户背景</h3>
         {!context ? <p className="muted">{t.noContext}</p> : (
           <div className="context-grid">
-            <div><p className="context-title">专业背景</p><p>{context.professional_background || '-'}</p></div>
-            <div><p className="context-title">项目背景</p><p>{context.project_background || '-'}</p></div>
-            <div><p className="context-title">核心能力</p><p>{(context.topic_tags || []).join('、') || '-'}</p></div>
+            <div className="context-cell">
+              <p className="context-title">专业背景</p>
+              <p className="context-body">{context.professional_background || '-'}</p>
+            </div>
+            <div className="context-cell">
+              <p className="context-title">项目背景</p>
+              <p className="context-body">{context.project_background || '-'}</p>
+            </div>
+            <div className="context-cell">
+              <p className="context-title">核心能力</p>
+              {(context.topic_tags || []).length > 0 ? (
+                <div className="tag-list">
+                  {context.topic_tags.map((tag) => <span key={tag} className="tag-chip">{tag}</span>)}
+                </div>
+              ) : <p className="context-body">-</p>}
+            </div>
           </div>
         )}
       </article>
 
-      <div className="grid two">
-        <article className="card">
-          <h3>上传简历（PDF）</h3>
-          <input type="file" accept=".pdf" onChange={(e) => setResumeFile(e.target.files?.[0] || null)} />
-          <p className="subtitle">当前文件：{resumeFile?.name || '未选择'}</p>
-          <button onClick={onUploadResume} disabled={!resumeFile || uploadingResume}>{uploadingResume ? '上传中...' : '上传简历'}</button>
-        </article>
+      <div className="upload-grid">
+        <UploadDropzoneCard
+          title="上传简历（PDF）"
+          badge="PDF"
+          accept=".pdf"
+          file={resumeFile}
+          onSelect={setResumeFile}
+          onUpload={onUploadResume}
+          uploading={uploadingResume}
+          buttonLabel="上传简历"
+          hint="支持 PDF 格式，自动解析专业与项目背景"
+        />
 
-        <article className="card">
-          <h3>上传录屏（MP4）</h3>
-          <input type="file" accept=".mp4" onChange={(e) => setRecordingFile(e.target.files?.[0] || null)} />
-          <p className="subtitle">当前文件：{recordingFile?.name || '未选择'}</p>
-          <button onClick={onUploadRecording} disabled={!recordingFile || uploadingRecording}>{uploadingRecording ? '上传中...' : '上传录屏'}</button>
-        </article>
+        <UploadDropzoneCard
+          title="上传录屏（MP4）"
+          badge="MP4"
+          accept=".mp4"
+          file={recordingFile}
+          onSelect={setRecordingFile}
+          onUpload={onUploadRecording}
+          uploading={uploadingRecording}
+          buttonLabel="上传录屏"
+          hint="支持 MP4 录屏，本地转写并切分时间戳问答"
+        />
 
-        <article className="card">
-          <h3>上传知识库（TXT/MD）</h3>
-          <input type="file" accept=".txt,.md,text/plain,text/markdown" onChange={(e) => setQuestionFile(e.target.files?.[0] || null)} />
-          <p className="subtitle">当前文件：{questionFile?.name || '未选择'}</p>
-          <button onClick={onUploadQuestionAsset} disabled={!questionFile || uploadingQuestionFile}>{uploadingQuestionFile ? '上传中...' : '上传知识库'}</button>
-        </article>
+        <UploadDropzoneCard
+          title="上传知识库（TXT/MD）"
+          badge="TXT / MD"
+          accept=".txt,.md,text/plain,text/markdown"
+          file={questionFile}
+          onSelect={setQuestionFile}
+          onUpload={onUploadQuestionAsset}
+          uploading={uploadingQuestionFile}
+          buttonLabel="上传知识库"
+          hint="支持题库与复盘笔记，作为模拟面试参考"
+        />
       </div>
 
       <article className="card">
-        <h3>简历</h3>
+        <div className="section-card-head">
+          <h3>简历</h3>
+          <span className="count-pill">{resumes.length} 份</span>
+        </div>
         {resumes.length === 0 ? <p className="muted">暂无简历。</p> : (
-          <table className="table"><thead><tr><th>文件名</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody>
-            {resumes.map((item) => <tr key={item.asset_id}><td>{item.file_name}</td><td>{resumeStatusLabel(item.parse_status)}</td><td>{formatTime(item.created_at)}</td><td><button className="secondary" onClick={() => onDeleteResume(item.asset_id)} disabled={deletingResumeId===item.asset_id}>{deletingResumeId===item.asset_id ? '删除中...' : '删除'}</button></td></tr>)}
-          </tbody></table>
+          <div className="table-scroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>文件名</th>
+                  <th>状态</th>
+                  <th>时间</th>
+                  <th className="cell-action">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resumes.map((item) => (
+                  <tr key={item.asset_id}>
+                    <td className="cell-name">{item.file_name}</td>
+                    <td>
+                      <span className={`status-pill ${statusTone(item.parse_status)}`}>
+                        {resumeStatusLabel(item.parse_status)}
+                      </span>
+                    </td>
+                    <td className="cell-num">{formatTime(item.created_at)}</td>
+                    <td className="cell-action">
+                      <button
+                        type="button"
+                        className="danger-ghost"
+                        onClick={() => onDeleteResume(item.asset_id)}
+                        disabled={deletingResumeId === item.asset_id}
+                      >
+                        {deletingResumeId === item.asset_id ? '删除中...' : '删除'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </article>
 
       <article className="card">
-        <h3>知识库</h3>
+        <div className="section-card-head">
+          <h3>知识库</h3>
+          <span className="count-pill">{questionAssets.length} 份</span>
+        </div>
         {questionAssets.length === 0 ? <p className="muted">暂无知识库。</p> : (
-          <table className="table"><thead><tr><th>文件名</th><th>状态</th><th>条目数</th><th>时间</th><th>操作</th></tr></thead><tbody>
-            {questionAssets.map((item) => <tr key={item.asset_id}><td>{item.file_name}</td><td>{item.parse_status}</td><td>{item.question_count}</td><td>{formatTime(item.created_at)}</td><td><button className="secondary" onClick={() => onDeleteQuestionAsset(item.asset_id)} disabled={deletingQuestionAssetId===item.asset_id}>{deletingQuestionAssetId===item.asset_id ? '删除中...' : '删除'}</button></td></tr>)}
-          </tbody></table>
+          <div className="table-scroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>文件名</th>
+                  <th>状态</th>
+                  <th>条目数</th>
+                  <th>时间</th>
+                  <th className="cell-action">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {questionAssets.map((item) => (
+                  <tr key={item.asset_id}>
+                    <td className="cell-name">{item.file_name}</td>
+                    <td>
+                      <span className={`status-pill ${statusTone(item.parse_status)}`}>
+                        {item.parse_status}
+                      </span>
+                    </td>
+                    <td className="cell-num" data-mobile-label="条目：">{item.question_count}</td>
+                    <td className="cell-num">{formatTime(item.created_at)}</td>
+                    <td className="cell-action">
+                      <button
+                        type="button"
+                        className="danger-ghost"
+                        onClick={() => onDeleteQuestionAsset(item.asset_id)}
+                        disabled={deletingQuestionAssetId === item.asset_id}
+                      >
+                        {deletingQuestionAssetId === item.asset_id ? '删除中...' : '删除'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </article>
 
       <article className="card">
-        <h3>录屏</h3>
+        <div className="section-card-head">
+          <h3>录屏</h3>
+          <span className="count-pill">{recordings.length} 条</span>
+        </div>
         {recordings.length === 0 ? <p className="muted">暂无录屏。</p> : (
           <div className="recording-list">
             {recordings.map((item) => {
               const latestJob = item.latest_job
               const progress = latestJob?.progress_percent || 0
               const ready = item.has_report || latestJob?.status === 'completed'
+              const tone = statusTone(latestJob?.status)
               return (
                 <div key={item.asset_id} className="recording-item">
                   <div className="recording-head">
-                    <p className="recording-name"><strong>{item.file_name}</strong></p>
-                    <p className="subtitle">{formatBytes(item.size_bytes)} · {formatTime(item.created_at)}</p>
+                    <div className="recording-title-group">
+                      <p className="recording-name">{item.file_name}</p>
+                      {latestJob && (
+                        <span className={`status-pill ${tone}`}>
+                          {tone === 'processing' && <span className="live-dot" aria-hidden="true" />}
+                          {labelOf(latestJob.status, STATUS_LABEL)}
+                        </span>
+                      )}
+                    </div>
+                    <p className="recording-meta-right">{formatBytes(item.size_bytes)} · {formatTime(item.created_at)}</p>
                   </div>
                   {latestJob ? (
                     <>
                       <div className="recording-stats">
-                        <span>状态：{labelOf(latestJob.status, STATUS_LABEL)}</span>
-                        <span>阶段：{labelOf(latestJob.current_stage, STAGE_LABEL)}</span>
-                        <span>进度：{progress}%</span>
-                        <span>预计剩余：{formatEta(latestJob.eta_seconds)}</span>
+                        <span>状态：<strong>{labelOf(latestJob.status, STATUS_LABEL)}</strong></span>
+                        <span>阶段：<strong>{labelOf(latestJob.current_stage, STAGE_LABEL)}</strong></span>
+                        <span>进度：<strong>{progress}%</strong></span>
+                        <span>预计剩余：<strong>{formatEta(latestJob.eta_seconds)}</strong></span>
                       </div>
-                      <div className="progress-track"><div className="progress-fill" style={{ width: `${progress}%` }} /></div>
+                      <div className="progress-track">
+                        <div className={`progress-fill ${ready ? 'completed' : ''}`} style={{ width: `${progress}%` }} />
+                      </div>
                     </>
                   ) : <p className="subtitle">尚未启动分析任务</p>}
                   <div className="inline-actions recording-actions">
-                    {ready ? <><Link className="button-link" to={`/reports?recordingId=${item.asset_id}`}>查看分析报告</Link><Link className="button-link secondary" to={`/mock?recordingId=${item.asset_id}`}>基于该录屏开始模拟面试</Link></> : <span className="muted">分析未完成，请稍后自动刷新。</span>}
-                    <button className="secondary" onClick={() => onDeleteRecording(item.asset_id)} disabled={deletingRecordingId===item.asset_id}>{deletingRecordingId===item.asset_id ? '删除中...' : '删除录屏'}</button>
+                    <div className="recording-actions-primary">
+                      {ready ? (
+                        <>
+                          <Link className="button-link" to={`/reports?recordingId=${item.asset_id}`}>查看分析报告</Link>
+                          <Link className="button-link secondary" to={`/mock?recordingId=${item.asset_id}`}>基于该录屏开始模拟面试</Link>
+                        </>
+                      ) : <span className="muted">分析未完成，请稍后自动刷新。</span>}
+                    </div>
+                    <button
+                      type="button"
+                      className="danger-ghost"
+                      onClick={() => onDeleteRecording(item.asset_id)}
+                      disabled={deletingRecordingId === item.asset_id}
+                    >
+                      {deletingRecordingId === item.asset_id ? '删除中...' : '删除录屏'}
+                    </button>
                   </div>
                 </div>
               )

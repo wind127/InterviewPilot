@@ -250,11 +250,13 @@ export default function MockInterviewPage() {
           </div>
         ) : null}
 
-        <div className="inline-actions">
-          <button className="secondary" onClick={() => setSelectedRecordingIds(recordings.map((i) => i.asset_id))}>全选录屏</button>
-          <button className="secondary" onClick={() => setSelectedRecordingIds([])}>清空录屏</button>
-          <button className="secondary" onClick={() => setGenerationOptions(DEFAULT_OPTIONS)}>恢复默认配置</button>
-          <button onClick={generateQuestions} disabled={!profile || generating}>{generating ? '生成中...' : '开始生成模拟题'}</button>
+        <div className="mock-toolbar">
+          <div className="mock-toolbar-utils">
+            <button type="button" className="ghost" onClick={() => setSelectedRecordingIds(recordings.map((i) => i.asset_id))}>全选录屏</button>
+            <button type="button" className="ghost" onClick={() => setSelectedRecordingIds([])}>清空录屏</button>
+            <button type="button" className="ghost" onClick={() => setGenerationOptions(DEFAULT_OPTIONS)}>恢复默认配置</button>
+          </div>
+          <button type="button" onClick={generateQuestions} disabled={!profile || generating}>{generating ? '生成中...' : '开始生成模拟题'}</button>
         </div>
         <p className="subtitle action-hint">提示：参数仅影响本次生成结果，不会修改历史记录。</p>
       </article>
@@ -262,24 +264,56 @@ export default function MockInterviewPage() {
       {session && (
         <>
           <article className="card">
-            <h3>题目列表</h3>
-            {session.questions.map((q, index) => (
-              <div className="qa-block" key={q.question_id}>
-                <p><strong>第 {index + 1} 题</strong>：{q.prompt}</p>
-                <button className={questionId === q.question_id ? 'secondary active' : 'secondary'} onClick={() => setQuestionId(q.question_id)}>{questionId === q.question_id ? '当前题目' : '开始练这题'}</button>
-              </div>
-            ))}
+            <div className="section-card-head">
+              <h3>题目列表</h3>
+              <span className="count-pill">{session.questions.length} 题</span>
+            </div>
+            <div className="qa-list-stack">
+              {session.questions.map((q, index) => {
+                const isActive = questionId === q.question_id
+                return (
+                  <div className={`qa-block ${isActive ? 'active' : ''}`} key={q.question_id}>
+                    <div className="qa-block-body">
+                      <span className="qa-block-index">第 {index + 1} 题</span>
+                      <p className="qa-block-prompt">{q.prompt}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className={isActive ? 'secondary active' : 'secondary'}
+                      onClick={() => setQuestionId(q.question_id)}
+                    >
+                      {isActive ? '当前题目' : '开始练这题'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
           </article>
 
           <article className="card">
             <h3>追问训练</h3>
-            <p><strong>当前题目：</strong>{selectedQuestion?.prompt || '未选择'}</p>
+            <div className="drill-prompt-box">
+              <span className="drill-prompt-label">当前题目</span>
+              <p>{selectedQuestion?.prompt || '未选择'}</p>
+            </div>
             <textarea rows={5} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="输入你的回答，系统会继续追问。" />
             <div className="inline-actions">
-              <button onClick={generateFollowups}>生成追问</button>
+              <button type="button" onClick={generateFollowups}>生成追问</button>
               {targetReportRecordingId && <Link className="button-link secondary" to={`/reports?recordingId=${targetReportRecordingId}`}>查看对应分析报告</Link>}
             </div>
-            {followups.length > 0 && <ul>{followups.map((item, idx) => <li key={idx}>{item}</li>)}</ul>}
+            {followups.length > 0 && (
+              <div className="followup-section">
+                <p className="followup-heading">深入追问建议（{followups.length} 条）</p>
+                <ol className="followup-list">
+                  {followups.map((item, idx) => (
+                    <li key={idx} className="followup-item">
+                      <span className="followup-num">{idx + 1}</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
           </article>
         </>
       )}

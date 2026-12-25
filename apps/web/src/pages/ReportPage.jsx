@@ -105,7 +105,9 @@ function Transcript({ pair, activeHash }) {
           aria-current={activeHash === `#qa-${pair.question_index}-at-${row.start_sec}` ? 'location' : undefined}
           key={row.anchor} tabIndex={-1}>
           <time>{row.time_range}</time>
-          <strong>{row.speaker === 'interviewer' ? '面试官' : '候选人'}</strong>
+          <strong className={row.speaker === 'interviewer' ? 'speaker-interviewer' : 'speaker-candidate'}>
+            {row.speaker === 'interviewer' ? '面试官' : '候选人'}
+          </strong>
           <p>{row.excerpt}</p>
           <a className="source-return" href="#feedback">返回复盘意见</a>
         </div>
