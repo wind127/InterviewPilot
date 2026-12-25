@@ -30,9 +30,11 @@ export default function App() {
     <div className="app-shell">
       <aside className="left-nav">
         <div className="left-nav-head">
-          <h1>InterviewPilot</h1>
-          <p className="subtitle">简历 + 录屏 + 上下文 + 模拟面试</p>
-          <nav>
+          <div className="brand-block">
+            <h1>InterviewPilot</h1>
+            <p className="subtitle">简历 + 录屏 + 上下文 + 模拟面试</p>
+          </div>
+          <nav aria-label="主导航">
             {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className="nav-link">
                 {item.label}

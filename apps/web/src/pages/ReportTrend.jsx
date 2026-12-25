@@ -25,7 +25,7 @@ function Practice({ rows }) {
   const update = patch => setWork(prev => ({ ...prev, [card.theme]: { ...prev[card.theme], ...patch } }))
   const done = cards.filter(entry => work[entry.theme]?.rating === '已做到').length
   return <section className="practice" aria-label="循证练习">
-    <header><h4>本场练习</h4><span aria-live="polite">自评达标 {done} / {cards.length}</span></header>
+    <header><h4>本场练习</h4><span className="practice-progress-badge" aria-live="polite">自评达标 {done} / {cards.length}</span></header>
     <div className="practice-choices">{cards.map(entry => <button key={entry.theme}
       aria-pressed={entry.theme === card.theme} onClick={() => setSelected(entry.theme)}>
       {entry.theme} · 见于 {entry.count} 场{work[entry.theme]?.rating && ' · ' + work[entry.theme].rating}
@@ -58,7 +58,7 @@ function TrendRows({ rows }) {
         <article key={asset.asset_id}>
           <strong>{index === rows.length - 1 ? '本场' : dateOf(asset)} · {asset.file_name}</strong>
           <div className="trend-meter" aria-hidden="true"><span style={{ width: (covered / total * 100) + '%' }} /></div>
-          <span>{covered} / {total} 题有引用</span>
+          <span className="trend-coverage">{covered} / {total} 题有引用</span>
           <p>亮点 {byCategory.strength.size} 题 · 待改进 {byCategory.improvement.size} 题</p>
           <details>
             <summary>查看对应回答</summary>
@@ -71,7 +71,7 @@ function TrendRows({ rows }) {
         </article>
       ))}
     </div>
-    <h4>多场提到的改进主题</h4>
+    <h4 className="trend-themes-title">多场提到的改进主题</h4>
     {repeated.length ? repeated.map(({ theme, examples }) => (
       <details key={theme}>
         <summary>{theme} · {examples.length} 场</summary>

@@ -326,7 +326,10 @@ export default function TasksPage() {
                 className={`task-item ${selectedTaskId === item.job_id ? 'active' : ''}`}
                 onClick={() => setSelectedTaskId(item.job_id)}
               >
-                <span className="task-row-main" title={item.source_name}>{item.source_name}</span>
+                <span className="task-row-main" title={item.source_name}>
+                  <span className="live-dot" aria-hidden="true" />
+                  <span className="task-row-name-text">{item.source_name}</span>
+                </span>
                 <span className="task-row-meta">{item.task_type === 'resume' ? '简历解析任务' : item.task_type === 'question_asset' ? '知识库解析任务' : item.task_type === 'mock_generate' ? '模拟题生成任务' : '录屏分析任务'} · {labelOf(item.current_stage, STAGE_LABEL)}</span>
                 <span className="task-row-time">{formatTime(item.created_at)}</span>
               </button>
@@ -342,7 +345,9 @@ export default function TasksPage() {
                 className={`task-item ${selectedTaskId === item.job_id ? 'active' : ''}`}
                 onClick={() => setSelectedTaskId(item.job_id)}
               >
-                <span className="task-row-main" title={item.source_name}>{item.source_name}</span>
+                <span className="task-row-main" title={item.source_name}>
+                  <span className="task-row-name-text">{item.source_name}</span>
+                </span>
                 <span className="task-row-meta">{item.task_type === 'resume' ? '简历解析任务' : item.task_type === 'question_asset' ? '知识库解析任务' : item.task_type === 'mock_generate' ? '模拟题生成任务' : '录屏分析任务'} · {labelOf(item.status, STATUS_LABEL)}</span>
                 <span className="task-row-time">{formatTime(item.created_at)}</span>
               </button>
@@ -354,27 +359,47 @@ export default function TasksPage() {
           <div className="resource-header">
             <h3>任务详情</h3>
             <div className="inline-actions task-observer-actions">
-              <button className="secondary task-refresh" onClick={() => loadTaskDetail(selectedTaskSummary?.job_id || '')}>刷新任务详情</button>
-              {selectedTaskSummary?.task_type === 'recording' ? <Link className="button-link secondary" to={`/reports?recordingId=${selectedTaskSummary.recording_id}`}>查看该任务报告</Link> : null}
+              <button type="button" className="secondary task-refresh" onClick={() => loadTaskDetail(selectedTaskSummary?.job_id || '')}>刷新任务详情</button>
+              {selectedTaskSummary?.task_type === 'recording' ? <Link className="button-link secondary task-refresh" to={`/reports?recordingId=${selectedTaskSummary.recording_id}`}>查看该任务报告</Link> : null}
             </div>
           </div>
 
           {!selectedTaskSummary ? <p className="muted">暂无可观测任务。</p> : (
             <>
               <div className="task-observer-summary">
-                <span className="task-kpi">来源：{selectedTaskSummary.source_name}</span>
-                <span className="task-kpi">类型：{selectedTaskSummary.task_type === 'resume' ? '简历解析' : selectedTaskSummary.task_type === 'question_asset' ? '知识库解析' : selectedTaskSummary.task_type === 'mock_generate' ? '模拟题生成' : '录屏分析'}</span>
-                <span className="task-kpi">状态：{labelOf(selectedStatus, STATUS_LABEL)}</span>
-                <span className="task-kpi">阶段：{labelOf(selectedStage, STAGE_LABEL)}</span>
-                <span className="task-kpi">进度：{selectedProgress === null ? '-' : `${selectedProgress}%`}</span>
-                <span className="task-kpi">预计剩余：{formatEta(selectedEta)}</span>
+                <div className="task-kpi">
+                  <span className="task-kpi-label">来源</span>
+                  <span className="task-kpi-value" title={selectedTaskSummary.source_name}>{selectedTaskSummary.source_name}</span>
+                </div>
+                <div className="task-kpi">
+                  <span className="task-kpi-label">类型</span>
+                  <span className="task-kpi-value">{selectedTaskSummary.task_type === 'resume' ? '简历解析' : selectedTaskSummary.task_type === 'question_asset' ? '知识库解析' : selectedTaskSummary.task_type === 'mock_generate' ? '模拟题生成' : '录屏分析'}</span>
+                </div>
+                <div className="task-kpi">
+                  <span className="task-kpi-label">状态</span>
+                  <span className="task-kpi-value">{labelOf(selectedStatus, STATUS_LABEL)}</span>
+                </div>
+                <div className="task-kpi">
+                  <span className="task-kpi-label">阶段</span>
+                  <span className="task-kpi-value">{labelOf(selectedStage, STAGE_LABEL)}</span>
+                </div>
+                <div className="task-kpi">
+                  <span className="task-kpi-label">进度</span>
+                  <span className="task-kpi-value">{selectedProgress === null ? '-' : `${selectedProgress}%`}</span>
+                </div>
+                <div className="task-kpi">
+                  <span className="task-kpi-label">预计剩余</span>
+                  <span className="task-kpi-value">{formatEta(selectedEta)}</span>
+                </div>
               </div>
 
               <div className="task-stage-grid">
                 {stageRows.map((row) => (
                   <div key={row.stage} className={`task-stage-item ${row.state}`}>
-                    <p className="task-stage-title">{row.label}</p>
-                    <p className="task-stage-meta">{row.state === 'done' ? '已完成' : row.state === 'current' ? '执行中' : '未开始'}</p>
+                    <div className="task-stage-head">
+                      <p className="task-stage-title">{row.label}</p>
+                      <span className="task-stage-state">{row.state === 'done' ? '已完成' : row.state === 'current' ? '执行中' : '未开始'}</span>
+                    </div>
                     <p className="task-stage-meta">耗时：{formatMs(row.detail?.duration_ms)}</p>
                     <p className="task-stage-meta task-stage-executor" title={row.detail?.backend || ''}>执行器：{formatExecutor(row.detail?.backend)}</p>
                   </div>
