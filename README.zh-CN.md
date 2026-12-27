@@ -1,33 +1,24 @@
 # InterviewPilot · 拿自己的面试录屏练下一轮
 
-[English](README.md) · **简体中文** · **[一键部署](#一键部署)** · [看工作台动图](docs/assets/app-tour.gif) · [比较多场面试](#比较历史复盘)
+[English](README.md) · **简体中文** · [一键部署](#一键部署) · [看工作台演示](docs/assets/app-tour.gif) · [比较多场面试](#比较历史复盘)
 
-**「我重做了结算页，转化率提高了一些。」如果没有你的改动，转化率也会提高吗？**
+**00:15，你说转化率提高了。面试官追问，多少是你的功劳？**
 
-[![本地转写](https://img.shields.io/badge/asr-local--first-007f72?style=flat-square)](#docker-部署) [![Python + React](https://img.shields.io/badge/stack-Python%203.10%2B%20%7C%20React-3265bc?style=flat-square)](#本机安装) [![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-2b7a4b?style=flat-square)](https://github.com/wind127/InterviewPilot/releases/tag/v1.0.0) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml)
-
-准备下一轮面试，手里攒了几场录屏，却不知道该从哪一句练起？点报告里的时间戳，回到自己当时的回答。挑一句重答 60 秒，再接住一次追问。对照上次面试，就能看出自己是否又漏掉了同一个细节。
+准备下一轮面试时，用 InterviewPilot 在本机转写录屏，从复盘报告点回当时的回答，挑出最难解释的一句话，重答 60 秒，再和上一场对照。
 
 [![合成案例。00:15 的回答只提到转化率提高，练习卡让求职者区分自己的贡献与同期活动的影响。点击看工作台实录。](docs/practice.png)](docs/assets/app-tour.gif)
 
 ## 一键部署
 
-发给能在本机使用终端的 AI 助手。默认用本地 Whisper 转写，使用已选模型整理问答、撰写报告。**远程模型会收到相关转写文本和简历信息，可能产生费用**。只使用获准处理的材料。
+发给能使用本机终端的 AI 助手。默认的报告模型会收到相关转写文本和简历片段，可能收费。请仅使用获准处理的资料。
 
 ```text
-按 https://github.com/wind127/InterviewPilot 的 README.zh-CN.md「正式部署」装好转写和模型报告，缺配置再提示我本机补齐，验证后给我入口。
+请在本机部署 https://github.com/wind127/InterviewPilot，用我授权的片段和模型验证转写与报告，返回工作台地址。
 ```
-
-### 正式部署
-
-1. 优先使用 Docker Compose。没有 Docker 引擎时按[本机安装](#本机安装)启动工作台，保留 `apps/api/data/`、模型缓存和配置。只在缺少所选服务的配置时提醒用户在本机填写，勿把密钥贴到聊天或日志。先完成不依赖密钥的构建和本地转写准备。
-2. 打开[工作台](http://localhost:5173)，在用户允许调用模型后，用一段含清晰中文问答的无敏感内容 MP4 验证转写与报告。首次转写需要下载语音模型。不要自行读取私人录屏。缺少合适素材时提示选择，标明尚未验证的步骤。
-3. 在「任务中心」核对结果，并用 [API 文档](http://localhost:8000/docs) 的 `GET /api/v1/jobs/{job_id}` 检查 `provider_backends`。默认转写的 `asr` 应以 `local-faster-whisper:` 开头，`report_synthesizer` 应为 `llm-cloud`。打开报告核对问答与原话。出现 `dummy`、`rule-fallback` 或空问答时，说明受影响的步骤，排查录音、模型权限或返回格式后重试。仅看到 `completed` 不能证明模型报告可用。
-4. 返回网址、实际数据目录和重启命令。以后可在「资源管理」上传获准使用的 MP4，处理结束后查看「分析报告」。
 
 ## Docker 部署
 
-准备 Git 和带 Compose 的 Docker。默认发布 5173 和 8000 端口，请在可信网络运行。已有项目直接进入原目录。
+需 Git 和 Docker Compose，默认开放 `5173`、`8000` 端口，请在可信网络运行。[没有 Docker 时按本机安装](#本机安装)。
 
 ```sh
 git clone https://github.com/wind127/InterviewPilot.git
@@ -35,11 +26,23 @@ cd InterviewPilot
 docker compose build
 ```
 
-若 `apps/api/.env` 不存在，把 [apps/api/.env.example](apps/api/.env.example) 复制为该文件。默认使用 [DeepSeek](https://api-docs.deepseek.com/zh-cn/) 的 `deepseek-flash`，补齐 `RETRO_API_KEY`。其他兼容服务还需核对 `RETRO_API_BASE` 和 `RETRO_LLM_MODEL`。保留 `RETRO_STRICT_REAL_QA=true`。在仓库根目录运行以下命令，显式加载配置。
+如还没有 `apps/api/.env`，复制 [apps/api/.env.example](apps/api/.env.example) 为该文件。在本机填入默认 [DeepSeek](https://api-docs.deepseek.com/zh-cn/) 服务的 `RETRO_API_KEY`。使用其他兼容服务时同时填写 `RETRO_API_BASE` 和 `RETRO_LLM_MODEL`。保留 `RETRO_STRICT_REAL_QA=true`。
 
 ```sh
 docker compose --env-file apps/api/.env up -d
 ```
+
+打开[工作台](http://localhost:5173)，确认 [API 状态](http://localhost:8000/) 返回 `"status":"ok"`。上传一段中文问答清晰的短 MP4，首次转写会下载语音模型。打开报告，点时间戳核对原话。
+
+<details>
+<summary>核对转写和报告模型、重启服务或使用预构建镜像</summary>
+
+### 正式部署
+
+1. 优先使用 Docker Compose。没有 Docker 引擎时按[本机安装](#本机安装)启动工作台，保留 `apps/api/data/`、模型缓存和配置。只在缺少所选服务的配置时提醒用户在本机填写，勿把密钥贴到聊天或日志。先完成不依赖密钥的构建和本地转写准备。
+2. 打开[工作台](http://localhost:5173)，在用户允许调用模型后，用一段含清晰中文问答的无敏感内容 MP4 验证转写与报告。首次转写需要下载语音模型。不要自行读取私人录屏。缺少合适素材时提示选择，标明尚未验证的步骤。
+3. 在「任务中心」核对结果，并用 [API 文档](http://localhost:8000/docs) 的 `GET /api/v1/jobs/{job_id}` 检查 `provider_backends`。默认转写的 `asr` 应以 `local-faster-whisper:` 开头，`report_synthesizer` 应为 `llm-cloud`。打开报告核对问答与原话。出现 `dummy`、`rule-fallback` 或空问答时，说明受影响的步骤，排查录音、模型权限或返回格式后重试。仅看到 `completed` 不能证明模型报告可用。
+4. 返回网址、实际数据目录和重启命令。以后可在「资源管理」上传获准使用的 MP4，处理结束后查看「分析报告」。
 
 **免本机构建，直接拉取 GHCR 预构建镜像**（`ghcr.io/wind127/interviewpilot-api:latest` 与 `interviewpilot-web:latest`）：
 
@@ -50,6 +53,8 @@ docker compose -f docker-compose.ghcr.yml --env-file apps/api/.env up -d
 [API 状态](http://localhost:8000/) 应显示 `"status":"ok"`。配置改动后重跑上面的启动命令。日常停止与恢复用 `docker compose stop` 和 `docker compose start`。录屏、数据库和模型默认在 `apps/api/data/`，迁移前先停止服务并备份整个目录。
 
 [上传示例](docs/assets/upload-flow.png) · [报告示例](docs/assets/report-view.png)
+
+</details>
 
 ## 再答一次，练到能解释为止
 
@@ -131,3 +136,5 @@ npm run dev:web
 ## License
 
 MIT ([LICENSE](LICENSE))
+
+[![本地转写](https://img.shields.io/badge/asr-local--first-007f72?style=flat-square)](#docker-部署) [![Python + React](https://img.shields.io/badge/stack-Python%203.10%2B%20%7C%20React-3265bc?style=flat-square)](#本机安装) [![Release v1.0.1](https://img.shields.io/badge/release-v1.0.1-2b7a4b?style=flat-square)](https://github.com/wind127/InterviewPilot/releases/tag/v1.0.1) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml)

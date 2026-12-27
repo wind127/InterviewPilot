@@ -1,22 +1,41 @@
 # InterviewPilot · Rehearse the follow-up
 
-**English** · [简体中文](README.zh-CN.md) · **[Quick setup](#one-prompt-setup)** · [Watch the tour](docs/assets/app-tour.gif) · [Compare interviews](#compare-interviews)
+**English** · [简体中文](README.zh-CN.md) · [Quick start](#one-prompt-setup) · [Watch the tour](docs/assets/app-tour.gif) · [Compare interviews](#compare-interviews)
 
-**“I redesigned checkout and conversion went up.” Would it have gone up anyway?**
+**At 00:15 you said conversion went up. How much of that was your work?**
 
-[![Local ASR](https://img.shields.io/badge/asr-local--first-007f72?style=flat-square)](#docker-setup) [![Python + React](https://img.shields.io/badge/stack-Python%203.10%2B%20%7C%20React-3265bc?style=flat-square)](#native-local-setup) [![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-2b7a4b?style=flat-square)](https://github.com/wind127/InterviewPilot/releases/tag/v1.0.0) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml)
-
-Preparing for your next interview with a folder of past recordings, unsure which answer to practice first? Jump from any cited comment straight to what you said on the recording. Re-answer in 60 seconds, take a targeted follow-up question and compare across interviews to see whether you keep skipping the same detail.
+Preparing for a second interview? InterviewPilot transcribes your recording locally and links feedback to the exact answer. Replay the weak spot, try a 60-second reply and compare it with your last interview.
 
 [![A synthetic interview practice card links the 00:15 answer to a follow-up asking how the candidate separated their work from concurrent campaigns. Click for the workspace tour.](docs/practice.png)](docs/assets/app-tour.gif)
 
 ## One-prompt setup
 
-Give this prompt to an AI assistant with local terminal access. The default setup transcribes audio locally with faster-whisper. Remote analysis sends relevant transcript and résumé text to your configured model provider and may incur charges. Only use recordings you are authorized to process.
+For an assistant with local terminal access. The default report uses a remote model that may receive transcript and résumé excerpts and incur charges. Use only authorized material.
 
 ```text
-Use the README.md setup in https://github.com/wind127/InterviewPilot. Verify transcription and AI reports. Prompt me locally only for missing settings.
+Set up https://github.com/wind127/InterviewPilot locally and verify transcription and a report with a clip and model I approve.
 ```
+
+## Docker setup
+
+Use Git and Docker Compose on a trusted network. The default ports are `5173` and `8000`. [No Docker?](#native-local-setup)
+
+```sh
+git clone https://github.com/wind127/InterviewPilot.git
+cd InterviewPilot
+docker compose build
+```
+
+If missing, copy [apps/api/.env.example](apps/api/.env.example) to `apps/api/.env`. Set `RETRO_API_KEY` locally for the default [DeepSeek](https://api-docs.deepseek.com/) model, or supply your compatible `RETRO_API_BASE` and `RETRO_LLM_MODEL` too. Keep `RETRO_STRICT_REAL_QA=true`.
+
+```sh
+docker compose --env-file apps/api/.env up -d
+```
+
+Open [the workspace](http://localhost:5173) and check that [API status](http://localhost:8000/) returns `"status":"ok"`. Upload a short MP4 with clear Mandarin Q&A. The first transcription downloads the speech model. Open a report and select a timestamp to check the answer.
+
+<details>
+<summary>Verify the backends, restart or use prebuilt images</summary>
 
 ### Personal deployment
 
@@ -25,31 +44,17 @@ Use the README.md setup in https://github.com/wind127/InterviewPilot. Verify tra
 3. Check the job in **Task Center** and inspect `provider_backends` via [GET /api/v1/jobs/{job_id}](http://localhost:8000/docs). With the default setup, `asr` should start with `local-faster-whisper:` and `report_synthesizer` should be `llm-cloud`. Verify Q&A items against the transcript. Investigate `dummy`, `rule-fallback` or empty answers even when status is `completed`.
 4. Share the workspace URL, data directory and restart steps.
 
-## Docker setup
-
-Requires Git and Docker Compose. Compose publishes ports `5173` and `8000`; run on a trusted network. Reuse your existing directory if already cloned.
-
-```sh
-git clone https://github.com/wind127/InterviewPilot.git
-cd InterviewPilot
-docker compose build
-```
-
-If `apps/api/.env` does not exist, copy [apps/api/.env.example](apps/api/.env.example) to `apps/api/.env`. The default provider is [DeepSeek](https://api-docs.deepseek.com/) (`RETRO_LLM_MODEL=deepseek-flash`): set `RETRO_API_KEY` locally. For another OpenAI-compatible provider, also check `RETRO_API_BASE` and `RETRO_LLM_MODEL`. Keep `RETRO_STRICT_REAL_QA=true`. Start from the repository root with explicit env loading:
-
-```sh
-docker compose --env-file apps/api/.env up -d
-```
-
 **Or skip local builds with prebuilt GHCR images** (`ghcr.io/wind127/interviewpilot-api:latest` & `ghcr.io/wind127/interviewpilot-web:latest`):
 
 ```sh
 docker compose -f docker-compose.ghcr.yml --env-file apps/api/.env up -d
 ```
 
-The [API status endpoint](http://localhost:8000/) should return `"status":"ok"`. Re-run the `up -d` command after changing `.env`. Use `docker compose stop` and `docker compose start` for daily use. Recordings, SQLite data and speech models live in `apps/api/data/`; stop the service and back up that folder before migrating.
+Re-run the `up -d` command after changing `.env`. Use `docker compose stop` and `docker compose start` for daily use. Recordings, SQLite data and speech models live in `apps/api/data/`; stop the service and back up that folder before migrating.
 
 [Upload flow preview](docs/assets/upload-flow.png) · [Report view preview](docs/assets/report-view.png)
+
+</details>
 
 ## Rehearse one answer
 
@@ -129,3 +134,5 @@ Both ASR and LLM backends are pluggable providers. Task Center displays live sta
 ## License
 
 MIT ([LICENSE](LICENSE))
+
+[![Local ASR](https://img.shields.io/badge/asr-local--first-007f72?style=flat-square)](#docker-setup) [![Python + React](https://img.shields.io/badge/stack-Python%203.10%2B%20%7C%20React-3265bc?style=flat-square)](#native-local-setup) [![Release v1.0.1](https://img.shields.io/badge/release-v1.0.1-2b7a4b?style=flat-square)](https://github.com/wind127/InterviewPilot/releases/tag/v1.0.1) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/InterviewPilot/actions/workflows/ci.yml)
