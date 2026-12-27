@@ -4,11 +4,11 @@
 
 ## 发布门槛
 
-- ✅ Docker 部署可一键启动（Windows / macOS / Linux）
-- ✅ DeepSeek API 配置说明完整且可复现
-- ✅ 前后端基础验证通过
-- ✅ `LICENSE` / `CONTRIBUTING.md` / README（中英）齐全
-- ✅ 演示资产与回归目录无隐私泄露
+- [ ] 在本次声明支持的操作系统上验证 Docker 部署
+- [ ] 核对模型配置说明，使用获准的测试素材和服务验证报告
+- [ ] 运行前后端测试并完成构建
+- [ ] 核对 `LICENSE`、`CONTRIBUTING.md` 和中英文 README
+- [ ] 检查演示资产、回归目录和打包内容中的隐私信息
 
 ## 建议流程
 
@@ -16,14 +16,15 @@
 
 ```powershell
 apps\api\.venv\Scripts\python -m pytest -q apps/api/tests
-cd apps/web
-npm run build
+npm ci
+node --test apps/web/tests/*.test.mjs
+npm run build:web
 ```
 
 2. 新机器视角验证部署
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/one-click-deploy.ps1
+powershell -NoProfile -File scripts/one-click-deploy.ps1
 ```
 
 3. 隐私检查

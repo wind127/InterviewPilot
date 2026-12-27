@@ -86,12 +86,12 @@ docker compose -f docker-compose.ghcr.yml --env-file apps/api/.env up -d
 <details>
 <summary>使用仓库内的启动脚本</summary>
 
-仅在当前终端已设置 `RETRO_API_KEY` 时使用。脚本会改写本地配置中的网关和模型为 DeepSeek 默认值，启动时从当前终端读取密钥。若密钥只保存在文件里，请用上方带 `--env-file` 的命令。
+在 `apps/api/.env` 或当前终端设置 `RETRO_API_KEY`。两个脚本都会把配置文件传给 Compose，保留已有设置。终端环境变量优先。密钥不要写进聊天或命令历史。
 
 Windows PowerShell
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/one-click-deploy.ps1
+powershell -NoProfile -File scripts/one-click-deploy.ps1
 ```
 
 macOS / Linux

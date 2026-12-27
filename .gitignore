@@ -31,6 +31,9 @@ Thumbs.db
 .DS_Store
 
 # Project local/private assets
+.env
+.env.*
+!.env.example
 resource/
 github_project/
 apps/api/data/

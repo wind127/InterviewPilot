@@ -16,7 +16,7 @@
     "demo:assets": "apps\\api\\.venv\\Scripts\\python scripts/capture_demo_assets.py",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
-    "deploy:one-click:ps": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/one-click-deploy.ps1",
+    "deploy:one-click:ps": "powershell -NoProfile -File scripts/one-click-deploy.ps1",
     "deploy:one-click:sh": "bash scripts/one-click-deploy.sh"
   }
 }

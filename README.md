@@ -84,12 +84,12 @@ Pick a report with valid transcript citations, then compare against an earlier s
 <details>
 <summary>Use the bundled startup scripts</summary>
 
-Use only when `RETRO_API_KEY` is already exported in your current shell. The script sets the local gateway/model defaults to DeepSeek and reads the key from the shell environment. If your key lives only in `.env`, use the `--env-file` Docker command above.
+Set `RETRO_API_KEY` in `apps/api/.env` or in the current shell. Both scripts pass the file to Compose and preserve existing settings. Shell variables take precedence. Keep secrets out of chat and command history.
 
 Windows PowerShell:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/one-click-deploy.ps1
+powershell -NoProfile -File scripts/one-click-deploy.ps1
 ```
 
 macOS / Linux:
