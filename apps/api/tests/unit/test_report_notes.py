@@ -1,6 +1,24 @@
 from retro_app.services.report_notes import render_report_notes_markdown
 
 
+def test_feedback_keeps_title_boundary_and_omits_empty_actions():
+    report = {
+        'qa_pairs': [{'question_index': 1, 'question': '性能？', 'answer': '完成压测。'}],
+        'feedback': [
+            {'title': '接口', 'detail': '性能测试'},
+            {'title': '接口性能', 'detail': '测试'},
+            {'title': '接口', 'detail': '性能 测试'},
+        ],
+        'improvement_actions': [None, {'title': None, 'detail': '补充基线'}, {'detail': None}],
+    }
+    markdown = render_report_notes_markdown(report)
+    assert markdown.count('接口：性能测试') == 1
+    assert '接口性能：测试' in markdown
+    assert '接口：性能 测试' not in markdown
+    assert 'None' not in markdown
+    assert '- 补充基线' in markdown
+
+
 def test_render_report_notes_markdown_contains_core_sections():
     report = {
         'recording_id': 'rec-1',

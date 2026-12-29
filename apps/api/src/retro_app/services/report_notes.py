@@ -58,7 +58,8 @@ def _review_items(report: dict, pairs: dict) -> list[dict]:
                         and source in pair['evidence']):
                     row.update(category=_category(item, key == 'missing_points'), question_index=index,
                                time_range=source['time_range'], start_sec=source['start_sec'])
-            signature = (row.get('question_index'), row.get('start_sec'), re.sub(r'\s+', '', title + detail))
+            signature = (row.get('question_index'), row.get('start_sec'),
+                         re.sub(r'\s+', '', title), re.sub(r'\s+', '', detail))
             if signature not in seen:
                 seen.add(signature)
                 rows.append(row)
@@ -111,11 +112,13 @@ def _citation(item: dict) -> str:
 
 
 def _format_action_item(action: object) -> str:
+    if action is None:
+        return ''
     if isinstance(action, str):
         return action.strip()
     if isinstance(action, dict):
-        title = str(action.get('title', '')).strip()
-        detail = str(action.get('detail', '')).strip()
+        title = str(action.get('title') or '').strip()
+        detail = str(action.get('detail') or '').strip()
         if title and detail:
             return f'{title}：{detail}'
         return title or detail
