@@ -8,7 +8,9 @@ Preparing for a second interview? InterviewPilot transcribes your recording loca
 
 [![A synthetic interview practice card links the 00:15 answer to a follow-up asking how the candidate separated their work from concurrent campaigns. Click for the workspace tour.](docs/practice.png)](docs/assets/app-tour.gif)
 
-## One-prompt setup
+<a id="one-prompt-setup"></a>
+
+## Quick start
 
 **Language support.** The workspace is in Simplified Chinese. Local speech recognition defaults to Chinese (`zh`). The report prompt asks for Simplified Chinese even if you change the transcription language. There is no English report setting.
 
@@ -17,10 +19,10 @@ The sidebar shows **资源管理** (Media library), **分析报告** (Reports), 
 For an assistant with local terminal access. The default report uses a remote model that may receive transcript and résumé excerpts and incur charges. Use only authorized material.
 
 ```text
-Set up https://github.com/wind127/InterviewPilot locally and verify transcription and a report with a clip and model I approve.
+Set up https://github.com/wind127/InterviewPilot locally, return the workspace URL and API status, then use only an approved clip and model to check the backends, nonempty Q&A and a timestamp against the recording, marking any untested steps.
 ```
 
-## Docker setup
+### Docker setup
 
 Use Git and Docker Compose on a trusted network. The default ports are `5173` and `8000`. [No Docker?](#native-local-setup)
 
@@ -30,13 +32,23 @@ cd InterviewPilot
 docker compose build
 ```
 
-If missing, copy [apps/api/.env.example](apps/api/.env.example) to `apps/api/.env`. Set `RETRO_API_KEY` locally for the default [DeepSeek](https://api-docs.deepseek.com/) model, or supply your compatible `RETRO_API_BASE` and `RETRO_LLM_MODEL` too. Keep `RETRO_STRICT_REAL_QA=true`.
+If missing, copy [apps/api/.env.example](apps/api/.env.example) to `apps/api/.env`. Keep `RETRO_STRICT_REAL_QA=true`. To check startup alone, leave the key blank in a fresh install. For a report, set `RETRO_API_KEY` locally for the default [DeepSeek](https://api-docs.deepseek.com/) model, or supply your compatible `RETRO_API_BASE` and `RETRO_LLM_MODEL` too. After changing settings, repeat the launch command.
 
 ```sh
 docker compose --env-file apps/api/.env up -d
 ```
 
-Open [the workspace](http://localhost:5173) and check that [API status](http://localhost:8000/) returns `"status":"ok"`. In **资源管理** (Media library), upload a short MP4 with clear Mandarin Q&A. The first transcription downloads the speech model. Check progress in **任务中心** (Task Center), then open **分析报告** (Reports) and select a timestamp to check the answer.
+**Check the installation.** Open [the workspace](http://localhost:5173) and confirm [API status](http://localhost:8000/) returns `"status":"ok"`. You can check both before entering a model key.
+
+<a id="verify-report"></a>
+
+**Verify a report.** Once you have permission to use the selected model and clip, upload a short MP4 with clear Mandarin Q&A in **资源管理** (Media library). The first transcription downloads the speech model.
+
+1. Find the job in **任务中心** (Task Center). A status of `completed` tells you the job finished. Check the result separately.
+2. In **分析报告** (Reports), find a question with a nonempty answer. Select its timestamp and compare the transcript with what you hear at that point in the original clip.
+3. In the [local API docs](http://localhost:8000/docs), run `GET /api/v1/assets/current`. Find your clip in `recordings` and copy its `latest_job.job_id` into `GET /api/v1/jobs/{job_id}`. In the response, check `provider_backends`. For the default setup, `asr` starts with `local-faster-whisper:` and `report_synthesizer` is `llm-cloud`.
+
+If you see `dummy`, `rule-fallback` or empty Q&A, check the audio and model settings. A local test without a key produced a question and answer but reported `rule-fallback`. That run did not verify the cloud model.
 
 <details>
 <summary>Verify the backends, restart or use prebuilt images</summary>
@@ -45,7 +57,7 @@ Open [the workspace](http://localhost:5173) and check that [API status](http://l
 
 1. Prefer Docker Compose on a trusted network. Without a running Docker engine, follow [Native local setup](#native-local-setup) and keep existing `apps/api/data/`, model caches and configuration. Prompt locally only for missing model settings; never paste secrets into chat or logs. Complete the build and local transcription check before configuring a key.
 2. Open the [workspace](http://localhost:5173). With permission to call the model, process a nonsensitive MP4 with clear Mandarin questions and answers. The first transcription downloads the speech model. Do not scan private recordings on your own; ask for a clip if none is provided and mark unverified steps clearly.
-3. Check the job in **任务中心** (Task Center) and inspect `provider_backends` via [GET /api/v1/jobs/{job_id}](http://localhost:8000/docs). With the default setup, `asr` should start with `local-faster-whisper:` and `report_synthesizer` should be `llm-cloud`. Verify Q&A items against the transcript. Investigate `dummy`, `rule-fallback` or empty answers even when status is `completed`.
+3. Follow the [report checks](#verify-report) above for both Docker and native installs. Record which backends ran and whether the answer matches the clip. If the model returned an empty result, check its permissions and response format before retrying.
 4. Share the workspace URL, data directory and restart steps.
 
 **Or skip local builds with prebuilt GHCR images** (`ghcr.io/wind127/interviewpilot-api:latest` & `ghcr.io/wind127/interviewpilot-web:latest`):

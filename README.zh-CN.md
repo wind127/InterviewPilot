@@ -8,7 +8,9 @@
 
 [![合成案例。00:15 的回答只提到转化率提高，练习卡让求职者区分自己的贡献与同期活动的影响。点击看工作台实录。](docs/practice.png)](docs/assets/app-tour.gif)
 
-## 一键部署
+<a id="一键部署"></a>
+
+## 快速开始
 
 **语言支持**　工作台使用简体中文。本地语音转写默认识别中文（`zh`）。即使更改转写语言，报告提示词仍要求模型用简体中文撰写，目前没有英文报告选项。
 
@@ -17,10 +19,10 @@
 发给能使用本机终端的 AI 助手。默认的报告模型会收到相关转写文本和简历片段，可能收费。请仅使用获准处理的资料。
 
 ```text
-请在本机部署 https://github.com/wind127/InterviewPilot，用我授权的片段和模型验证转写与报告，返回工作台地址。
+请在本机部署 https://github.com/wind127/InterviewPilot，返回工作台地址和 API 状态，仅在片段和模型均获授权后核对实际后端、非空问答和时间戳对应的原声，并列出未验证项。
 ```
 
-## Docker 部署
+### Docker 部署
 
 需 Git 和 Docker Compose，默认开放 `5173`、`8000` 端口，请在可信网络运行。[没有 Docker 时按本机安装](#本机安装)。
 
@@ -30,13 +32,23 @@ cd InterviewPilot
 docker compose build
 ```
 
-如还没有 `apps/api/.env`，复制 [apps/api/.env.example](apps/api/.env.example) 为该文件。在本机填入默认 [DeepSeek](https://api-docs.deepseek.com/zh-cn/) 服务的 `RETRO_API_KEY`。使用其他兼容服务时同时填写 `RETRO_API_BASE` 和 `RETRO_LLM_MODEL`。保留 `RETRO_STRICT_REAL_QA=true`。
+如还没有 `apps/api/.env`，复制 [apps/api/.env.example](apps/api/.env.example) 为该文件。保留 `RETRO_STRICT_REAL_QA=true`。全新安装只检查启动时可以留空密钥。生成报告前，在本机填入默认 [DeepSeek](https://api-docs.deepseek.com/zh-cn/) 服务的 `RETRO_API_KEY`。使用其他兼容服务时同时填写 `RETRO_API_BASE` 和 `RETRO_LLM_MODEL`。更改配置后重新运行启动命令。
 
 ```sh
 docker compose --env-file apps/api/.env up -d
 ```
 
-打开[工作台](http://localhost:5173)，确认 [API 状态](http://localhost:8000/) 返回 `"status":"ok"`。在「资源管理」上传一段普通话问答清晰的短 MP4，首次转写会下载语音模型。在「任务中心」查看进度，完成后打开「分析报告」，点时间戳核对原话。
+**先检查安装。** 打开[工作台](http://localhost:5173)，确认 [API 状态](http://localhost:8000/) 返回 `"status":"ok"`。这两项可以在填写模型密钥前核对。
+
+<a id="verify-report"></a>
+
+**再验收报告。** 片段和模型均获授权后，在「资源管理」上传一段普通话问答清晰的短 MP4。首次转写会下载语音模型。
+
+1. 在「任务中心」找到对应任务。`completed` 只表示任务结束，报告还需要单独核对。
+2. 在「分析报告」找到至少一组问题和非空回答。点时间戳查看转写，再回听原片的同一时刻，核对原话。
+3. 在[本机 API 文档](http://localhost:8000/docs)里运行 `GET /api/v1/assets/current`，在 `recordings` 中找到这段录屏，把它的 `latest_job.job_id` 填入 `GET /api/v1/jobs/{job_id}` 查询。查看结果中的 `provider_backends`，默认的 `asr` 应以 `local-faster-whisper:` 开头，`report_synthesizer` 应为 `llm-cloud`。
+
+若出现 `dummy`、`rule-fallback` 或空问答，先排查录音和模型配置。一次未填密钥的本机测试生成了一组问答，但报告后端显示 `rule-fallback`。这次运行无法证明云端模型已接通。
 
 <details>
 <summary>核对转写和报告模型、重启服务或使用预构建镜像</summary>
@@ -45,7 +57,7 @@ docker compose --env-file apps/api/.env up -d
 
 1. 优先使用 Docker Compose。没有 Docker 引擎时按[本机安装](#本机安装)启动工作台，保留 `apps/api/data/`、模型缓存和配置。只在缺少所选服务的配置时提醒用户在本机填写，勿把密钥贴到聊天或日志。先完成不依赖密钥的构建和本地转写准备。
 2. 打开[工作台](http://localhost:5173)，在用户允许调用模型后，用一段含清晰中文问答的无敏感内容 MP4 验证转写与报告。首次转写需要下载语音模型。不要自行读取私人录屏。缺少合适素材时提示选择，标明尚未验证的步骤。
-3. 在「任务中心」核对结果，并用 [API 文档](http://localhost:8000/docs) 的 `GET /api/v1/jobs/{job_id}` 检查 `provider_backends`。默认转写的 `asr` 应以 `local-faster-whisper:` 开头，`report_synthesizer` 应为 `llm-cloud`。打开报告核对问答与原话。出现 `dummy`、`rule-fallback` 或空问答时，说明受影响的步骤，排查录音、模型权限或返回格式后重试。仅看到 `completed` 不能证明模型报告可用。
+3. Docker 和本机安装都按上方[报告验收步骤](#verify-report)检查，记录实际使用的后端以及回答与原片是否一致。模型返回空结果时，先核对调用权限和返回格式，再重试。
 4. 返回网址、实际数据目录和重启命令。以后可在「资源管理」上传获准使用的 MP4，处理结束后查看「分析报告」。
 
 **免本机构建，直接拉取 GHCR 预构建镜像**（`ghcr.io/wind127/interviewpilot-api:latest` 与 `interviewpilot-web:latest`）：
