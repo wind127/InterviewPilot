@@ -10,6 +10,10 @@ Preparing for a second interview? InterviewPilot transcribes your recording loca
 
 ## One-prompt setup
 
+**Language support.** The workspace is in Simplified Chinese. Local speech recognition defaults to Chinese (`zh`). The report prompt asks for Simplified Chinese even if you change the transcription language. There is no English report setting.
+
+The sidebar shows **资源管理** (Media library), **分析报告** (Reports), **模拟面试** (Mock interview) and **任务中心** (Task Center).
+
 For an assistant with local terminal access. The default report uses a remote model that may receive transcript and résumé excerpts and incur charges. Use only authorized material.
 
 ```text
@@ -32,7 +36,7 @@ If missing, copy [apps/api/.env.example](apps/api/.env.example) to `apps/api/.en
 docker compose --env-file apps/api/.env up -d
 ```
 
-Open [the workspace](http://localhost:5173) and check that [API status](http://localhost:8000/) returns `"status":"ok"`. Upload a short MP4 with clear Mandarin Q&A. The first transcription downloads the speech model. Open a report and select a timestamp to check the answer.
+Open [the workspace](http://localhost:5173) and check that [API status](http://localhost:8000/) returns `"status":"ok"`. In **资源管理** (Media library), upload a short MP4 with clear Mandarin Q&A. The first transcription downloads the speech model. Check progress in **任务中心** (Task Center), then open **分析报告** (Reports) and select a timestamp to check the answer.
 
 <details>
 <summary>Verify the backends, restart or use prebuilt images</summary>
@@ -41,7 +45,7 @@ Open [the workspace](http://localhost:5173) and check that [API status](http://l
 
 1. Prefer Docker Compose on a trusted network. Without a running Docker engine, follow [Native local setup](#native-local-setup) and keep existing `apps/api/data/`, model caches and configuration. Prompt locally only for missing model settings; never paste secrets into chat or logs. Complete the build and local transcription check before configuring a key.
 2. Open the [workspace](http://localhost:5173). With permission to call the model, process a nonsensitive MP4 with clear Mandarin questions and answers. The first transcription downloads the speech model. Do not scan private recordings on your own; ask for a clip if none is provided and mark unverified steps clearly.
-3. Check the job in **Task Center** and inspect `provider_backends` via [GET /api/v1/jobs/{job_id}](http://localhost:8000/docs). With the default setup, `asr` should start with `local-faster-whisper:` and `report_synthesizer` should be `llm-cloud`. Verify Q&A items against the transcript. Investigate `dummy`, `rule-fallback` or empty answers even when status is `completed`.
+3. Check the job in **任务中心** (Task Center) and inspect `provider_backends` via [GET /api/v1/jobs/{job_id}](http://localhost:8000/docs). With the default setup, `asr` should start with `local-faster-whisper:` and `report_synthesizer` should be `llm-cloud`. Verify Q&A items against the transcript. Investigate `dummy`, `rule-fallback` or empty answers even when status is `completed`.
 4. Share the workspace URL, data directory and restart steps.
 
 **Or skip local builds with prebuilt GHCR images** (`ghcr.io/wind127/interviewpilot-api:latest` & `ghcr.io/wind127/interviewpilot-web:latest`):
@@ -58,9 +62,9 @@ Re-run the `up -d` command after changing `.env`. Use `docker compose stop` and 
 
 ## Rehearse one answer
 
-1. **Hear what you actually said.** In the analysis report, filter by cited items and click a question or timestamp to inspect the transcript. Speaker roles are inferred—check the context first.
-2. **Re-answer in 60 seconds.** Pick a practice topic and cover baseline, your own action and measurable result. Draft in text or answer aloud. If a metric is missing, state what evidence you could verify.
-3. **Take the follow-up.** Reveal the follow-up prompt and self-assess against the card criteria. Expand earlier interviews to compare how you handled the same recurring theme.
+1. **Hear what you actually said.** In **分析报告** (Reports), choose **有引用** (With citations) and click a question or timestamp to inspect the transcript. Speaker roles are inferred, so check the context first.
+2. **Re-answer in 60 seconds.** Under **本场练习** (Practice this session), pick a topic and cover the baseline, your own action and the measurable result. Draft in text or answer aloud. If a metric is missing, state what evidence you could verify.
+3. **Take the follow-up.** Click **进入追问** (Show follow-up). Check the card criteria and select **再练一次** (Try again) or **已做到** (Met the criteria). Expand earlier interviews to compare how you handled the same recurring theme.
 
 Practice cards only include feedback unambiguously linked to a candidate statement. Drafts and self-assessments persist across Q&A views within the same recording, and reset when you switch reports or reload the page.
 
@@ -123,7 +127,7 @@ Open the [workspace](http://localhost:5173) and [API status](http://127.0.0.1:80
 
 ## Docs and community
 
-Both ASR and LLM backends are pluggable providers. Task Center displays live stages, elapsed time, active backend and estimated remaining time.
+Both ASR and LLM backends are pluggable providers. **任务中心** (Task Center) displays live stages, elapsed time, active backend and estimated remaining time.
 
 - [System architecture](docs/architecture/system-architecture.md)
 - [Release checklist](docs/release-checklist.md)
