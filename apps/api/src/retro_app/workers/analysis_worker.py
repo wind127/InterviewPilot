@@ -1,7 +1,6 @@
 ﻿from __future__ import annotations
 
 import threading
-import time
 from sqlalchemy import select
 
 from retro_app.db.session import SessionLocal
@@ -19,6 +18,8 @@ class AnalysisWorker:
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
             return
+        # 同一应用实例可以多次进入生命周期，已退出的线程不能沿用停止信号。
+        self._stop_event.clear()
         self._thread = threading.Thread(target=self._loop, name='analysis-worker', daemon=True)
         self._thread.start()
 
@@ -40,4 +41,5 @@ class AnalysisWorker:
                     run_analysis_pipeline(db, job, registry.bundle())
             finally:
                 db.close()
-            time.sleep(self.polling_interval_seconds)
+            # 等待下一轮轮询时允许 stop() 立即唤醒线程。
+            self._stop_event.wait(self.polling_interval_seconds)

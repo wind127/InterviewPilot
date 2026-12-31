@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import hashlib
 import re
+import stat
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,7 +11,9 @@ from statistics import median
 from time import perf_counter
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from pydantic import ValidationError
 from sqlalchemy import delete, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from retro_app.core.config import settings
@@ -59,6 +62,7 @@ from retro_app.services.structuring import guess_topic
 
 
 router = APIRouter(prefix='/api/v1', tags=['v1'])
+_API_STARTED_AT = datetime.now(timezone.utc)
 
 # 前端进度条使用的阶段顺序（与分析流水线保持一致）。
 STAGE_ORDER = ['upload', 'transcribe', 'structure', 'synthesize', 'link', 'mock_seed']
@@ -966,10 +970,28 @@ def delete_question_asset(asset_id: str, db: Session = Depends(get_db_session)):
     return AssetDeleteResponse(deleted=True, asset_id=asset_id)
 
 
+def _can_reuse_recording_job(job: AnalysisJob) -> bool:
+    if job.status in ('queued', 'needs_retry'):
+        return True
+    if job.status == 'processing':
+        # 单机工作线程不会接手上次进程中断的任务，允许用户通过补传重试。
+        return _as_utc_datetime(job.updated_at) >= _API_STARTED_AT
+    return job.status == 'completed' and not settings.strict_real_qa
+
+
+def _recording_has_expected_size(path: Path, size: int) -> bool:
+    # 一次读取文件元数据，避免先判断存在、再取大小时文件已被移走。
+    try:
+        info = path.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_size == size
+
+
 @router.post('/assets/recordings', response_model=RecordingUploadResponse)
 async def upload_recording(file: UploadFile = File(...), db: Session = Depends(get_db_session)):
     profile = _ensure_current_profile(db)
-    if not file.filename.lower().endswith('.mp4'):
+    if not file.filename or not file.filename.lower().endswith('.mp4'):
         raise HTTPException(status_code=400, detail='Only MP4 recording is supported in v1')
 
     profile_dir = _profile_dir(profile.id) / 'recordings'
@@ -995,6 +1017,8 @@ async def upload_recording(file: UploadFile = File(...), db: Session = Depends(g
                     )
                 out.write(chunk)
                 digest.update(chunk)
+            if not size_bytes:
+                raise HTTPException(status_code=400, detail='录屏文件为空，请检查文件后重新上传')
     except Exception:
         _remove_file_safely(str(dest))
         raise
@@ -1007,13 +1031,21 @@ async def upload_recording(file: UploadFile = File(...), db: Session = Depends(g
         select(RecordingAsset).where(RecordingAsset.profile_id == profile.id, RecordingAsset.file_hash == file_hash)
     )
     if existing_asset:
-        _remove_file_safely(str(dest))
         existing_job = db.scalar(
             select(AnalysisJob)
-            .where(AnalysisJob.recording_asset_id == existing_asset.id)
+            .where(AnalysisJob.recording_asset_id == existing_asset.id, AnalysisJob.profile_id == profile.id)
             .order_by(AnalysisJob.created_at.desc())
+            .limit(1)
         )
-        if existing_job and existing_job.status == 'completed' and not settings.strict_real_qa:
+        # 旧文件丢失或截断时，保留这次完整上传的副本，不覆盖旧路径。
+        if _recording_has_expected_size(Path(existing_asset.file_path), size_bytes):
+            _remove_file_safely(str(dest))
+        else:
+            existing_asset.file_path = str(dest)
+        existing_asset.size_bytes = size_bytes
+        if existing_job and _can_reuse_recording_job(existing_job):
+            if db.is_modified(existing_asset):
+                db.commit()
             return RecordingUploadResponse(
                 asset_id=existing_asset.id,
                 profile_id=profile.id,
@@ -1419,6 +1451,53 @@ def _generate_mock_questions_with_llm(
     return questions
 
 
+def _complete_mock_task(
+    db: Session,
+    task: MockGenerationTask,
+    response: MockGenerateResponse,
+    detail: dict,
+    started_at: float,
+    stage: str,
+) -> MockGenerateResponse:
+    # 新会话与任务的完成标记共用同一事务，缓存命中也走相同的完成流程。
+    detail['result_session_id'] = response.session_id
+    detail['timing_ms_total'] = int((perf_counter() - started_at) * 1000)
+    task.detail_json = json.dumps(detail, ensure_ascii=False)
+    task.status = 'completed'
+    task.current_stage = stage
+    task.result_session_id = response.session_id
+    task.error_message = ''
+    db.commit()
+    return response
+
+
+def _store_mock_session(
+    db: Session,
+    task: MockGenerationTask,
+    detail: dict,
+    started_at: float,
+    *,
+    title: str,
+    source_recording_id: str,
+    questions: list[dict],
+) -> MockGenerateResponse:
+    store_stage_started = perf_counter()
+    session = MockInterviewSession(
+        profile_id=task.profile_id,
+        source_recording_id=source_recording_id,
+        title=title,
+        questions_json=json.dumps(questions, ensure_ascii=False),
+    )
+    db.add(session)
+    db.flush()
+    response = MockGenerateResponse(session_id=session.id, profile_id=task.profile_id, questions=questions)
+    _mock_task_record_stage(
+        detail, 'mock_store', store_stage_started, 'local-db',
+        session_id=response.session_id,
+    )
+    return _complete_mock_task(db, task, response, detail, started_at, 'mock_store')
+
+
 @router.post('/mock-sessions/generate', response_model=MockGenerateResponse)
 def generate_mock(payload: MockGenerateRequest, db: Session = Depends(get_db_session)):
     options = _normalize_mock_options(payload.options.model_dump())
@@ -1468,17 +1547,25 @@ def generate_mock(payload: MockGenerateRequest, db: Session = Depends(get_db_ses
                     interview_type,
                     payload.recording_ids[0] if payload.recording_ids else '',
                 )[:desired_count]
-                _mock_task_record_stage(detail, 'mock_cache_lookup', cache_stage_started, 'session-cache', cache_hit=True, question_count=len(questions))
-                detail['result_session_id'] = cached_session.id
-                detail['timing_ms_total'] = int((perf_counter() - cache_stage_started) * 1000)
-                task.detail_json = json.dumps(detail, ensure_ascii=False)
-                task.status = 'completed'
-                task.current_stage = 'mock_cache_hit'
-                task.result_session_id = cached_session.id
-                task.error_message = ''
-                db.add(task)
-                db.commit()
-                return MockGenerateResponse(session_id=cached_session.id, profile_id=payload.profile_id, questions=questions)
+                try:
+                    response = MockGenerateResponse(
+                        session_id=cached_session.id, profile_id=payload.profile_id, questions=questions
+                    )
+                except ValidationError:
+                    # 旧缓存不满足当前结构时重新生成，保留用户原始记录。
+                    pass
+                else:
+                    _mock_task_record_stage(
+                        detail, 'mock_cache_lookup', cache_stage_started, 'session-cache',
+                        cache_hit=True, question_count=min(len(cached_questions), desired_count),
+                    )
+                    if len(cached_questions) < desired_count:
+                        # 补题会产生新题号。保存为新会话，追问时才能按题号读到原文。
+                        return _store_mock_session(
+                            db, task, detail, cache_stage_started, title=cache_title,
+                            source_recording_id=cached_session.source_recording_id, questions=questions,
+                        )
+                    return _complete_mock_task(db, task, response, detail, cache_stage_started, 'mock_cache_hit')
 
         _mock_task_record_stage(detail, 'mock_cache_lookup', cache_stage_started, 'session-cache', cache_hit=False)
         task.detail_json = json.dumps(detail, ensure_ascii=False)
@@ -1554,38 +1641,27 @@ def generate_mock(payload: MockGenerateRequest, db: Session = Depends(get_db_ses
             question_bank_count=len(question_bank),
         )
 
-        store_stage_started = perf_counter()
-        session = MockInterviewSession(
-            profile_id=payload.profile_id,
-            source_recording_id=source_recording_id,
-            title=cache_title,
-            questions_json=json.dumps(questions, ensure_ascii=False),
+        return _store_mock_session(
+            db, task, detail, cache_stage_started, title=cache_title,
+            source_recording_id=source_recording_id, questions=questions,
         )
-        db.add(session)
-        db.commit()
-        db.refresh(session)
-
-        _mock_task_record_stage(detail, 'mock_store', store_stage_started, 'local-db', session_id=session.id)
-        detail['result_session_id'] = session.id
-        detail['timing_ms_total'] = int((perf_counter() - cache_stage_started) * 1000)
-        task.detail_json = json.dumps(detail, ensure_ascii=False)
-        task.status = 'completed'
-        task.current_stage = 'mock_store'
-        task.result_session_id = session.id
-        task.error_message = ''
-        db.add(task)
-        db.commit()
-
-        return MockGenerateResponse(session_id=session.id, profile_id=payload.profile_id, questions=questions)
     except Exception as exc:
+        # 数据库失败后需要回滚才能写入错误状态，避免在任务详情中保存 SQL 参数或原始题目。
+        db.rollback()
+        if isinstance(exc, SQLAlchemyError):
+            message = '模拟面试数据读写失败，请稍后重试'
+        elif isinstance(exc, ValidationError):
+            message = '模拟题格式无效，请重新生成'
+        else:
+            message = str(exc)
         failed_detail = _json_loads(task.detail_json, {})
         if not isinstance(failed_detail, dict):
             failed_detail = {'stage_details': {}}
-        failed_detail['last_error'] = str(exc)
+        failed_detail['last_error'] = message
         task.detail_json = json.dumps(failed_detail, ensure_ascii=False)
         task.status = 'failed'
         task.current_stage = 'mock_generate'
-        task.error_message = str(exc)
+        task.error_message = message
         db.add(task)
         db.commit()
         raise
@@ -1599,15 +1675,20 @@ def generate_followups(session_id: str, payload: FollowupRequest, db: Session = 
         raise HTTPException(status_code=404, detail='mock session not found')
 
     questions = _json_loads(session_row.questions_json, [])
-    question_text = payload.question_id
-    if isinstance(questions, list):
-        for q in questions:
-            if isinstance(q, dict) and q.get('question_id') == payload.question_id:
-                question_text = q.get('prompt', payload.question_id)
-                break
-
-    followups = registry.bundle().llm.generate_followups(question_text, payload.candidate_answer, {'session_id': session_id})
-    return FollowupResponse(session_id=session_id, question_id=payload.question_id, followups=followups)
+    if isinstance(questions, list) and payload.question_id.strip():
+        for question in questions:
+            if not isinstance(question, dict) or question.get('question_id') != payload.question_id:
+                continue
+            prompt = question.get('prompt')
+            if not isinstance(prompt, str) or not prompt.strip():
+                raise HTTPException(status_code=422, detail='mock question has no prompt')
+            followups = registry.bundle().llm.generate_followups(
+                prompt, payload.candidate_answer, {'session_id': session_row.id}
+            )
+            return FollowupResponse(
+                session_id=session_row.id, question_id=question['question_id'], followups=followups
+            )
+    raise HTTPException(status_code=404, detail='mock question not found')
 
 
 @router.get('/dashboard/current')
